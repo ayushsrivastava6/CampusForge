@@ -1,0 +1,87 @@
+{
+  "projects": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "title": "Accessible Campus Map",
+      "description": "Mapping accessibility and elevators.",
+      "requiredSkills": ["react", "accessibility", "mapping"],
+      "meetingSchedule": "WEEKENDS",
+      "remainingSeats": 3,
+      "createdAt": "2026-01-01T09:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "title": "Student Event Finder",
+      "description": "Build a calendar for campus clubs.",
+      "requiredSkills": ["react", "postgresql"],
+      "meetingSchedule": "WEEKDAY_EVENINGS",
+      "remainingSeats": 2,
+      "createdAt": "2026-01-02T09:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000003",
+      "title": "Mapping Data Pipeline",
+      "description": "Prepare geospatial mapping data for campus paths.",
+      "requiredSkills": ["postgresql", "mapping", "python"],
+      "meetingSchedule": "WEEKDAY_EVENINGS",
+      "remainingSeats": 1,
+      "createdAt": "2026-01-03T09:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000004",
+      "title": "Step-free Route Audit",
+      "description": "Run accessibility interviews and usability research.",
+      "requiredSkills": ["accessibility", "research"],
+      "meetingSchedule": "WEEKENDS",
+      "remainingSeats": 2,
+      "createdAt": "2026-01-04T09:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000005",
+      "title": "Equipment Library",
+      "description": "Track lending and equipment bookings.",
+      "requiredSkills": ["java", "postgresql"],
+      "meetingSchedule": "FLEXIBLE",
+      "remainingSeats": 2,
+      "createdAt": "2026-01-05T09:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "title": "Library Usability Study",
+      "description": "A usability research project with interviews.",
+      "requiredSkills": ["research", "design"],
+      "meetingSchedule": "WEEKDAY_DAYTIME",
+      "remainingSeats": 2,
+      "createdAt": "2026-01-06T09:00:00Z"
+    }
+  ],
+  "cases": [
+    {
+      "name": "Frontend and accessibility",
+      "profile": {"skills": ["react", "accessibility"], "interests": "Accessibility mapping", "schedule": "WEEKENDS"},
+      "relevance": {
+        "Accessible Campus Map": 2, "Step-free Route Audit": 2, "Student Event Finder": 1,
+        "Mapping Data Pipeline": 0, "Equipment Library": 0, "Library Usability Study": 0
+      },
+      "expectedTop": "Accessible Campus Map"
+    },
+    {
+      "name": "Mapping and data infrastructure",
+      "profile": {"skills": ["postgresql", "mapping", "python"], "interests": "Mapping and geospatial", "schedule": "WEEKDAY_EVENINGS"},
+      "relevance": {
+        "Accessible Campus Map": 1, "Step-free Route Audit": 0, "Student Event Finder": 1,
+        "Mapping Data Pipeline": 2, "Equipment Library": 1, "Library Usability Study": 0
+      },
+      "expectedTop": "Mapping Data Pipeline"
+    },
+    {
+      "name": "Usability researcher",
+      "profile": {"skills": ["research", "design", "accessibility"], "interests": "Usability interviews and research", "schedule": "WEEKENDS"},
+      "relevance": {
+        "Accessible Campus Map": 1, "Step-free Route Audit": 2, "Student Event Finder": 0,
+        "Mapping Data Pipeline": 0, "Equipment Library": 0, "Library Usability Study": 2
+      },
+      "expectedTop": "Step-free Route Audit"
+    }
+  ]
+}

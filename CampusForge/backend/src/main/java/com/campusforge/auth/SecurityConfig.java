@@ -70,6 +70,7 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/projects/{id}/tasks/{taskId}").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/me/notifications", "/api/v1/me/notifications/unread-count").authenticated()
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/me/notifications/{id}").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/me/recommendations").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized)
                 .accessDeniedHandler((request, response, exception) ->

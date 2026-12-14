@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import { ApiError, describeError, request } from './identity'
 import { ProjectParticipation } from './applications'
 import { Workspace } from './workspace'
+import { scheduleLabel, ScheduleOptions } from './schedule'
+import type { Schedule } from './schedule'
 
 type Status = 'DRAFT' | 'OPEN' | 'CLOSED' | 'ARCHIVED'
 type Project = {
@@ -10,6 +12,7 @@ type Project = {
   title: string
   description: string
   capacity: number
+  meetingSchedule: Schedule
   memberCount: number
   viewerRole: 'OWNER' | 'MEMBER' | null
   status: Status
@@ -132,11 +135,12 @@ function ProjectList({ mode, token, onExpired, onOpen, onCreate }: Props & {
   </section>
 }
 
-function ProjectDetail({ id, mode, token, onExpired, onBack, onEdit, onWorkspace }: Props & {
+function ProjectDetail({ id, mode, token, onExpired, onBack, onEdit, onWorkspace, backLabel }: Props & {
   id: string
   onBack: () => void
   onEdit: (project: Project) => void
   onWorkspace: () => void
+  backLabel?: string
 }) {
   const [project, setProject] = useState<Project | null>(null)
   const [issue, setIssue] = useState('')
@@ -173,7 +177,7 @@ function ProjectDetail({ id, mode, token, onExpired, onBack, onEdit, onWorkspace
 
   return <section className="max-w-3xl">
     <button type="button" className="mb-5 text-sm font-semibold text-emerald-300 hover:underline" onClick={onBack}>
-      {mode === 'mine' ? 'Back to my projects' : 'Back to discovery'}
+      {backLabel ?? (mode === 'mine' ? 'Back to my projects' : 'Back to discovery')}
     </button>
     {issue && <p role="alert" className="mb-4 text-rose-300">{issue}</p>}
     {!project && !issue && <p role="status">Loading project…</p>}
@@ -183,6 +187,9 @@ function ProjectDetail({ id, mode, token, onExpired, onBack, onEdit, onWorkspace
         <p className="text-sm text-slate-300">{statuses[project.status]} · {project.memberCount} of {project.capacity} seats filled</p>
       </div>
       <p className="my-5 whitespace-pre-wrap break-words text-slate-200">{project.description}</p>
+      {project.meetingSchedule !== 'UNSPECIFIED' && <p className="text-sm text-slate-300">
+        Meeting time · {scheduleLabel(project.meetingSchedule)}
+      </p>}
       {project.requiredSkills.length > 0 && <div className="my-6">
         <h2 className="mb-2 font-semibold">Required skills</h2>
         <SkillTags names={project.requiredSkills} />
@@ -222,6 +229,7 @@ function ProjectEditor({ project, token, onExpired, onCancel, onSaved }: {
   const [title, setTitle] = useState(project?.title ?? '')
   const [description, setDescription] = useState(project?.description ?? '')
   const [capacity, setCapacity] = useState(project?.capacity ?? 4)
+  const [meetingSchedule, setMeetingSchedule] = useState<Schedule>(project?.meetingSchedule ?? 'UNSPECIFIED')
   const [skills, setSkills] = useState(project?.requiredSkills.join('\n') ?? '')
   const [roles, setRoles] = useState<RoleField[]>(project?.roles.map((role, index) => ({ ...role, key: index })) ?? [])
   const [nextKey, setNextKey] = useState(roles.length)
@@ -235,7 +243,7 @@ function ProjectEditor({ project, token, onExpired, onCancel, onSaved }: {
     const path = project ? `/projects/${project.id}` : '/projects'
     try {
       const saved = await request<Project>(path, project ? 'PATCH' : 'POST', {
-        title, description, capacity,
+        title, description, capacity, meetingSchedule,
         requiredSkills: skills.split('\n').map(skill => skill.trim()).filter(Boolean),
         roles: roles.map(role => ({ title: role.title, slots: role.slots })),
       }, token)
@@ -271,6 +279,11 @@ function ProjectEditor({ project, token, onExpired, onCancel, onSaved }: {
             onChange={event => setCapacity(event.target.valueAsNumber)} />
           <span className="text-slate-400">Includes you as the owner.</span>
         </label>
+        <label className="grid gap-1.5 text-sm font-medium">Meeting time
+          <select className={input} value={meetingSchedule} onChange={event => setMeetingSchedule(event.target.value as Schedule)}>
+            <ScheduleOptions />
+          </select>
+        </label>
         <label className="grid gap-1.5 text-sm font-medium">Required skills
           <textarea className={input} rows={3} value={skills} onChange={event => setSkills(event.target.value)} />
           <span className="text-slate-400">Enter one skill per line.</span>
@@ -303,7 +316,10 @@ function ProjectEditor({ project, token, onExpired, onCancel, onSaved }: {
   </section>
 }
 
-export function ProjectWorkspace({ initialProjectId, ...props }: Props & { initialProjectId?: string }) {
+export function ProjectWorkspace({ initialProjectId, onBackToRecommendations, ...props }: Props & {
+  initialProjectId?: string
+  onBackToRecommendations?: () => void
+}) {
   const [view, setView] = useState<ProjectView>(() => {
     if (!initialProjectId) return { kind: 'list' }
     return props.mode === 'workspaces' ? { kind: 'workspace', id: initialProjectId, fromDetail: false }
@@ -325,7 +341,8 @@ export function ProjectWorkspace({ initialProjectId, ...props }: Props & { initi
     <div hidden={view.kind !== 'list'}>
       <ProjectList key={listVersion} {...props} onOpen={open} onCreate={() => setView({ kind: 'create' })} />
     </div>
-    {view.kind === 'detail' && <ProjectDetail key={view.id} {...props} id={view.id} onBack={back}
+    {view.kind === 'detail' && <ProjectDetail key={view.id} {...props} id={view.id} onBack={onBackToRecommendations ?? back}
+      backLabel={onBackToRecommendations ? 'Back to recommendations' : undefined}
       onEdit={project => setView({ kind: 'edit', project })}
       onWorkspace={() => setView({ kind: 'workspace', id: view.id, fromDetail: true })} />}
     {view.kind === 'workspace' && <Workspace key={view.id} projectId={view.id} token={props.token} onExpired={props.onExpired}

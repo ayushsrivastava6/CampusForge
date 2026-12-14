@@ -4,6 +4,9 @@ import { createRoot } from 'react-dom/client'
 import { ApiError, describeError, request } from './identity'
 import type { AccessToken, Profile } from './identity'
 import { ProjectWorkspace } from './projects'
+import { Recommendations } from './recommendations'
+import { ScheduleOptions } from './schedule'
+import type { Schedule } from './schedule'
 import { MyApplications } from './applications'
 import { Notifications, useUnreadNotifications } from './notifications'
 import type { NotificationTarget } from './notifications'
@@ -99,6 +102,7 @@ function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile;
   const [displayName, setDisplayName] = useState(profile.displayName)
   const [bio, setBio] = useState(profile.bio)
   const [availability, setAvailability] = useState(profile.availability)
+  const [preferredSchedule, setPreferredSchedule] = useState(profile.preferredSchedule)
   const [interests, setInterests] = useState(profile.interests)
   const [skills, setSkills] = useState(profile.skills.join('\n'))
   const [busy, setBusy] = useState(false)
@@ -112,12 +116,13 @@ function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile;
     setIssue(null)
     try {
       const updated = await request<Profile>('/me/profile', 'PATCH', {
-        displayName, bio, availability, interests,
+        displayName, bio, availability, interests, preferredSchedule,
         skills: skills.split('\n').map(skill => skill.trim()).filter(Boolean),
       }, token)
       setDisplayName(updated.displayName)
       setBio(updated.bio)
       setAvailability(updated.availability)
+      setPreferredSchedule(updated.preferredSchedule)
       setInterests(updated.interests)
       setSkills(updated.skills.join('\n'))
       onSaved(updated)
@@ -152,6 +157,12 @@ function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile;
           <input id="availability" className={field} maxLength={120} value={availability}
             onChange={event => setAvailability(event.target.value)} {...availabilityError.props} />
         </Field>
+        <Field name="preferredSchedule" label="Preferred meeting time">
+          <select id="preferredSchedule" className={field} value={preferredSchedule}
+            onChange={event => setPreferredSchedule(event.target.value as Schedule)}>
+            <ScheduleOptions />
+          </select>
+        </Field>
         <Field name="interests" label="Interests" error={interestsError.message}>
           <input id="interests" className={field} maxLength={250} value={interests}
             onChange={event => setInterests(event.target.value)} {...interestsError.props} />
@@ -171,6 +182,7 @@ function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile;
 
 const sections = [
   { id: 'discover', label: 'Discover' },
+  { id: 'recommendations', label: 'Recommended' },
   { id: 'mine', label: 'My projects' },
   { id: 'workspaces', label: 'My workspaces' },
   { id: 'applications', label: 'My applications' },
@@ -244,10 +256,16 @@ function App() {
       {!session ? <AuthForm sessionNotice={sessionNotice} onLogin={token => {
         setSession({ token: token.accessToken, expiresAt: Date.now() + token.expiresIn * 1000 })
       }} /> : view === 'applications' ? <MyApplications token={session.token} onExpired={expire} />
+        : view === 'recommendations' ? <Recommendations token={session.token} onExpired={expire}
+          onOpen={projectId => { setTargetProjectId(projectId); setView('discover') }} />
         : view === 'notifications' ? <Notifications token={session.token} onExpired={expire}
           onChanged={() => setNotificationRevision(value => value + 1)} onOpen={openNotification} />
         : view !== 'profile' ? <ProjectWorkspace key={targetProjectId ? `${view}/${targetProjectId}` : view} mode={view} token={session.token} onExpired={expire}
-          initialProjectId={targetProjectId} />
+          initialProjectId={targetProjectId}
+          onBackToRecommendations={view === 'discover' && targetProjectId ? () => {
+            setTargetProjectId(undefined)
+            setView('recommendations')
+          } : undefined} />
         : profile ? <ProfileForm profile={profile} token={session.token} onExpired={expire} onSaved={setProfile} />
         : loadError ? <>
           <p role="alert" className="mb-3 text-rose-300">{loadError}</p>

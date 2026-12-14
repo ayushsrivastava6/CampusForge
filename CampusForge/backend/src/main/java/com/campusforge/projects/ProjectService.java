@@ -4,6 +4,7 @@ import com.campusforge.api.ApiError;
 import com.campusforge.api.ApiException;
 import com.campusforge.applications.ApplicationService;
 import com.campusforge.memberships.MembershipService;
+import com.campusforge.scheduling.Schedule;
 import com.campusforge.skills.SkillCatalog;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -94,11 +95,12 @@ class ProjectService {
         List<String> requiredSkills = normalizeSkills(request.requiredSkills());
         Map<String, RoleInput> roles = validateRoles(request.roles(), request.capacity());
         jdbc.sql("""
-                INSERT INTO project (id, owner_id, title, description, capacity, status)
-                VALUES (:id, :owner, :title, :description, :capacity, 'DRAFT')
+                INSERT INTO project (id, owner_id, title, description, capacity, status, meeting_schedule)
+                VALUES (:id, :owner, :title, :description, :capacity, 'DRAFT', :schedule)
                 """)
             .param("id", id).param("owner", owner).param("title", requiredText(request.title(), "title"))
             .param("description", requiredText(request.description(), "description")).param("capacity", request.capacity())
+            .param("schedule", (request.meetingSchedule() == null ? Schedule.UNSPECIFIED : request.meetingSchedule()).name())
             .update();
         memberships.registerOwner(id, owner);
         replaceSkills(id, requiredSkills);
@@ -130,13 +132,15 @@ class ProjectService {
         }
 
         jdbc.sql("""
-                UPDATE project SET title = :title, description = :description, capacity = :capacity, status = :status
+                UPDATE project SET title = :title, description = :description, capacity = :capacity, status = :status,
+                    meeting_schedule = COALESCE(:schedule, meeting_schedule)
                 WHERE id = :id
                 """)
             .param("id", id)
             .param("title", request.title() == null ? current.title() : requiredText(request.title(), "title"))
             .param("description", request.description() == null
                 ? current.description() : requiredText(request.description(), "description"))
+            .param("schedule", request.meetingSchedule() == null ? null : request.meetingSchedule().name())
             .param("capacity", capacity).param("status", status.name()).update();
         if (request.requiredSkills() != null) {
             replaceSkills(id, normalizeSkills(request.requiredSkills()));
@@ -167,7 +171,7 @@ class ProjectService {
             row.getString("title"), row.getString("description"), row.getInt("capacity"),
             Status.valueOf(row.getString("status")), row.getObject("created_at", OffsetDateTime.class).toInstant(),
             Arrays.asList((String[]) row.getArray("required_skills").getArray()), roles,
-            row.getString("viewer_role"), row.getInt("member_count"));
+            row.getString("viewer_role"), row.getInt("member_count"), Schedule.valueOf(row.getString("meeting_schedule")));
     }
 
     private void replaceSkills(UUID id, List<String> names) {

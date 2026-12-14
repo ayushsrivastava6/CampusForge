@@ -9,9 +9,9 @@ Each backend module owns its service, persistence, DTOs and controller; cross-mo
 
 ## Data model
 - User(id, email unique, passwordHash, createdAt)
-- Profile(userId PK/FK, displayName, bio, availability)
+- Profile(userId PK/FK, displayName, bio, availability, interests, preferredSchedule)
 - Skill(id, normalizedName unique); ProfileSkill(profileId, skillId) composite unique
-- Project(id, ownerId, title, description, status, capacity, createdAt)
+- Project(id, ownerId, title, description, status, capacity, meetingSchedule, createdAt)
 - ProjectSkill(projectId, skillId); RoleOpening(id, projectId, title, slots)
 - Application(id, projectId, applicantId, roleOpeningId nullable, pitch, status, timestamps), unique(projectId, applicantId)
 - Membership(projectId, userId, role, optionalRoleOpeningId, joinedAt), unique(projectId,userId)
@@ -34,6 +34,6 @@ Password hashing with Spring Security; short-lived JWT access tokens; define ref
 ## Risks
 Scope creep: deliver core workflow before chat and AI.
 Concurrency: transaction tests for final seat.
-Cold start: deterministic skill overlap and filters; evaluate ranking against labeled examples.
+Cold start: show the newest eligible open projects with an availability-of-seats explanation. The recommendation endpoint ranks all eligible projects in a read-only database snapshot and returns a bounded list. See [ranking rules and evaluation](RECOMMENDATIONS.md).
 Privacy: not all profile/contact fields need public exposure.
 GitHub OAuth: request minimal scopes and store credentials securely; defer until core works.

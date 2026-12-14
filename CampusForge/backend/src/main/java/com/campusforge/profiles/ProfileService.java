@@ -2,6 +2,7 @@ package com.campusforge.profiles;
 
 import com.campusforge.api.ApiError;
 import com.campusforge.api.ApiException;
+import com.campusforge.scheduling.Schedule;
 import com.campusforge.skills.SkillCatalog;
 import java.util.Arrays;
 import java.util.List;
@@ -30,7 +31,7 @@ public class ProfileService {
 
     ProfileController.Profile get(UUID userId) {
         return jdbc.sql("""
-                SELECT user_id, display_name, bio, availability, interests, ARRAY(
+                SELECT user_id, display_name, bio, availability, interests, preferred_schedule, ARRAY(
                     SELECT s.normalized_name
                     FROM profile_skill ps JOIN skill s ON s.id = ps.skill_id
                     WHERE ps.profile_id = p.user_id
@@ -45,7 +46,8 @@ public class ProfileService {
                 row.getString("bio"),
                 row.getString("availability"),
                 row.getString("interests"),
-                Arrays.asList((String[]) row.getArray("skills").getArray())))
+                Arrays.asList((String[]) row.getArray("skills").getArray()),
+                Schedule.valueOf(row.getString("preferred_schedule"))))
             .optional()
             .orElseThrow(ProfileService::missingProfile);
     }
@@ -68,7 +70,8 @@ public class ProfileService {
                     display_name = COALESCE(:displayName, display_name),
                     bio = COALESCE(:bio, bio),
                     availability = COALESCE(:availability, availability),
-                    interests = COALESCE(:interests, interests)
+                    interests = COALESCE(:interests, interests),
+                    preferred_schedule = COALESCE(:schedule, preferred_schedule)
                 WHERE user_id = :id
                 """)
             .param("id", userId)
@@ -76,6 +79,7 @@ public class ProfileService {
             .param("bio", strip(update.bio()))
             .param("availability", strip(update.availability()))
             .param("interests", strip(update.interests()))
+            .param("schedule", update.preferredSchedule() == null ? null : update.preferredSchedule().name())
             .update();
         if (updated == 0) {
             throw missingProfile();

@@ -1,8 +1,11 @@
+import type { Schedule } from './schedule'
+
 export type Profile = {
   userId: string
   displayName: string
   bio: string
   availability: string
+  preferredSchedule: Schedule
   interests: string
   skills: string[]
 }

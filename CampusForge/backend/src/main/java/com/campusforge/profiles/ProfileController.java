@@ -1,5 +1,6 @@
 package com.campusforge.profiles;
 
+import com.campusforge.scheduling.Schedule;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -34,13 +35,14 @@ class ProfileController {
     }
 
     record Profile(UUID userId, String displayName, String bio, String availability,
-                   String interests, List<String> skills) {}
+                   String interests, List<String> skills, Schedule preferredSchedule) {}
 
     record Update(
         @Size(max = 80) @Pattern(regexp = "[^\\x00]*") String displayName,
         @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String bio,
         @Size(max = 120) @Pattern(regexp = "[^\\x00]*") String availability,
         @Size(max = 250) @Pattern(regexp = "[^\\x00]*") String interests,
+        Schedule preferredSchedule,
         @Size(max = 20) List<@NotBlank @Size(max = 50) @Pattern(regexp = "[^\\x00]*") String> skills
     ) {}
 }

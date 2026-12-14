@@ -112,12 +112,24 @@ class FoundationTest {
                 """, UUID.randomUUID(), projectId);
         var withNotifications = Flyway.configure()
             .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-            .schemas(schema).load();
+            .schemas(schema).target("6").load();
         assertThat(withNotifications.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(withNotifications.info().current().getVersion().getVersion()).isEqualTo("6");
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM phase_one_upgrade.workspace_task WHERE project_id = ?
                 """, Integer.class, projectId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM phase_one_upgrade.notification", Integer.class)).isZero();
+
+        var withRecommendations = Flyway.configure()
+            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .schemas(schema).load();
+        assertThat(withRecommendations.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(withRecommendations.info().current().getVersion().getVersion()).isEqualTo("7");
+        assertThat(jdbc.queryForObject("""
+                SELECT preferred_schedule FROM phase_one_upgrade.profile WHERE user_id = ?
+                """, String.class, userId)).isEqualTo("UNSPECIFIED");
+        assertThat(jdbc.queryForObject("""
+                SELECT meeting_schedule FROM phase_one_upgrade.project WHERE id = ?
+                """, String.class, projectId)).isEqualTo("UNSPECIFIED");
     }
 }
