@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: campusforge
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/campusforge}
+    username: ${DATABASE_USER:campusforge}
+    password: ${DATABASE_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

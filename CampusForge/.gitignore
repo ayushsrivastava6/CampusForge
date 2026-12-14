@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+target/
+.idea/
+.vscode/
+__pycache__/
+.venv/
+
+dist/
