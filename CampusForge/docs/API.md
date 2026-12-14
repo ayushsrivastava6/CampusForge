@@ -49,5 +49,14 @@ All paths below are relative to /api/v1. JSON DTOs; use consistent errors (statu
 - The project owner counts toward total capacity. An accepted application for a specific role also counts against that role's slot limit. General applications count only toward total capacity. Role slots do not reserve seats. A capacity or state conflict returns 409 and leaves the application unchanged.
 - The team roster returns member IDs, display names, team roles, optional role titles, and join timestamps. Only team members can read it. Existing Phase 3 projects receive owner memberships during migration.
 
+## Workspace
+
+- `GET /me/projects?includeJoined=true` lists all projects where the signed-in student is a team member, including owned projects and archived workspaces. The default still lists owned projects only.
+- Task and message endpoints require current project membership. An authenticated outsider receives 404, including when the project is open. Task IDs and message cursors must belong to the project in the URL. Members can read archived workspaces, and writes return 409.
+- Create tasks with `title` (1–120 characters) and optional `description` (up to 2,000 characters) and `assigneeId`. Tasks start in `TODO`. PATCH can edit those fields and move a task to `TODO`, `IN_PROGRESS`, or `DONE`. Send `unassign: true` to clear an assignee. Only current members can be assigned. GET accepts the usual project paging parameters and an optional `status` filter. Tasks in each column are shown in creation order.
+- Send messages with plain-text `body` (1–2,000 characters). The sender comes from the signed-in account. Each member can send up to 20 messages per minute per project. Additional sends return 429.
+- GET messages returns `items` in chronological order and `hasMore`. Default size is 30 (maximum 50). With no cursor it returns the latest messages. Supply either `before` to load an older page or `after` to fetch new messages, using the ID of a message from the same project. `hasMore` refers to the requested direction.
+
 ## Later endpoints
-Tasks, messages, notifications, recommendations, and repository links are reserved for later phases.
+
+Notifications, recommendations, and repository links are reserved for later phases.

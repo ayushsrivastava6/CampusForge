@@ -170,6 +170,7 @@ function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile;
 const sections = [
   { id: 'discover', label: 'Discover' },
   { id: 'mine', label: 'My projects' },
+  { id: 'workspaces', label: 'My workspaces' },
   { id: 'applications', label: 'My applications' },
   { id: 'profile', label: 'Profile' },
 ] as const

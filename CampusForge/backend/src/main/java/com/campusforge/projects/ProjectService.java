@@ -76,9 +76,9 @@ class ProjectService {
             .param("role", SkillCatalog.normalize(orEmpty(filters.role()))), filters.pagination());
     }
 
-    ProjectPage mine(UUID userId, Pagination pagination) {
-        return page(jdbc.sql(PROJECTS + "WHERE p.owner_id = :owner" + PAGE_ORDER)
-            .param("owner", userId).param("viewer", userId), pagination);
+    ProjectPage mine(UUID userId, Pagination pagination, boolean includeJoined) {
+        String filter = includeJoined ? "WHERE viewer.user_id IS NOT NULL" : "WHERE p.owner_id = :viewer";
+        return page(jdbc.sql(PROJECTS + filter + PAGE_ORDER).param("viewer", userId), pagination);
     }
 
     Project get(UUID userId, UUID id) {

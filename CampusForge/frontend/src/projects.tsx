@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, describeError, request } from './identity'
 import { ProjectParticipation } from './applications'
+import { Workspace } from './workspace'
 
 type Status = 'DRAFT' | 'OPEN' | 'CLOSED' | 'ARCHIVED'
 type Project = {
@@ -17,10 +18,11 @@ type Project = {
 }
 type Page = { items: Project[]; page: number; hasNext: boolean }
 type Filters = { query: string; skill: string; role: string }
-type ProjectView = { kind: 'list' } | { kind: 'create' } | { kind: 'detail'; id: string } | { kind: 'edit'; project: Project }
+type ProjectView = { kind: 'list' } | { kind: 'create' } | { kind: 'detail'; id: string } | { kind: 'edit'; project: Project } | { kind: 'workspace'; id: string; fromDetail: boolean }
 type RoleField = { key: number; title: string; slots: number }
-type Props = { mode: 'discover' | 'mine'; token: string; onExpired: () => void }
+type Props = { mode: 'discover' | 'mine' | 'workspaces'; token: string; onExpired: () => void }
 
+const listTitles = { discover: 'Discover projects', mine: 'My projects', workspaces: 'My workspaces' }
 const emptyFilters = { query: '', skill: '', role: '' }
 const input = 'w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300'
 const primary = 'rounded-lg bg-emerald-300 px-4 py-2 font-semibold text-slate-950 hover:bg-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:opacity-50'
@@ -52,7 +54,8 @@ function ProjectList({ mode, token, onExpired, onOpen, onCreate }: Props & {
         if (value.trim()) params.set(key, value.trim())
       }
     }
-    const path = mode === 'mine' ? '/me/projects' : '/projects'
+    if (mode === 'workspaces') params.set('includeJoined', 'true')
+    const path = mode === 'discover' ? '/projects' : '/me/projects'
     request<Page>(`${path}?${params}`, 'GET', undefined, token).then(data => {
       if (active) setResult(data)
     }).catch(issue => {
@@ -79,7 +82,7 @@ function ProjectList({ mode, token, onExpired, onOpen, onCreate }: Props & {
 
   return <section>
     <div className="flex flex-wrap justify-between gap-4">
-      <h1 className="text-3xl font-semibold tracking-tight">{mode === 'mine' ? 'My projects' : 'Discover projects'}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{listTitles[mode]}</h1>
       {mode === 'mine' && <button type="button" className={primary} onClick={onCreate}>New project</button>}
     </div>
     {mode === 'discover' && <form onSubmit={search} className="my-6 grid gap-3 rounded-xl border border-slate-700 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end">
@@ -105,7 +108,8 @@ function ProjectList({ mode, token, onExpired, onOpen, onCreate }: Props & {
       }}>Retry</button>
     </div> : result ? <>
       {!result.items.length && <p role="status" className="my-6 text-slate-300">
-        {mode === 'mine' ? 'You have no projects on this page.' : 'No open projects match this search.'}
+        {mode === 'discover' ? 'No open projects match this search.'
+          : mode === 'workspaces' ? 'You have no workspaces on this page.' : 'You have no projects on this page.'}
       </p>}
       <ul className="my-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {result.items.map(project => <li key={project.id} className="grid min-w-0 gap-3 rounded-xl border border-slate-700 bg-slate-950/60 p-5">
@@ -113,7 +117,7 @@ function ProjectList({ mode, token, onExpired, onOpen, onCreate }: Props & {
             <h2 className="min-w-0 break-words text-lg font-semibold">
               <button type="button" className="text-left text-emerald-300 hover:underline" onClick={() => onOpen(project.id)}>{project.title}</button>
             </h2>
-            {mode === 'mine' && <span className="shrink-0 text-sm text-slate-300">{statuses[project.status]}</span>}
+            {mode !== 'discover' && <span className="shrink-0 text-sm text-slate-300">{statuses[project.status]}</span>}
           </div>
           <p className="line-clamp-3 break-words text-sm text-slate-300">{project.description}</p>
           {project.requiredSkills.length > 0 && <SkillTags names={project.requiredSkills} />}
@@ -128,10 +132,11 @@ function ProjectList({ mode, token, onExpired, onOpen, onCreate }: Props & {
   </section>
 }
 
-function ProjectDetail({ id, mode, token, onExpired, onBack, onEdit }: Props & {
+function ProjectDetail({ id, mode, token, onExpired, onBack, onEdit, onWorkspace }: Props & {
   id: string
   onBack: () => void
   onEdit: (project: Project) => void
+  onWorkspace: () => void
 }) {
   const [project, setProject] = useState<Project | null>(null)
   const [issue, setIssue] = useState('')
@@ -199,6 +204,7 @@ function ProjectDetail({ id, mode, token, onExpired, onBack, onEdit }: Props & {
         {(project.status === 'OPEN' || project.status === 'CLOSED') &&
           <button type="button" disabled={busy} className={secondary} onClick={() => void changeStatus('ARCHIVED')}>Archive project</button>}
       </div>}
+      {project.viewerRole && <button type="button" className={`mt-6 ${primary}`} onClick={onWorkspace}>Open workspace</button>}
       <ProjectParticipation project={project} token={token} onExpired={onExpired} onAccepted={() => {
         setProject(current => current && ({ ...current, memberCount: current.memberCount + 1 }))
       }} />
@@ -299,7 +305,9 @@ function ProjectEditor({ project, token, onExpired, onCancel, onSaved }: {
 
 export function ProjectWorkspace(props: Props) {
   const [view, setView] = useState<ProjectView>({ kind: 'list' })
-  function open(id: string) { setView({ kind: 'detail', id }) }
+  function open(id: string) {
+    setView(props.mode === 'workspaces' ? { kind: 'workspace', id, fromDetail: false } : { kind: 'detail', id })
+  }
 
   // Keep the list mounted while viewing a result so returning preserves its search and page.
   // Reopen a fresh list after an owner saves or changes a project, when its ordering or status may change.
@@ -314,7 +322,11 @@ export function ProjectWorkspace(props: Props) {
       <ProjectList key={listVersion} {...props} onOpen={open} onCreate={() => setView({ kind: 'create' })} />
     </div>
     {view.kind === 'detail' && <ProjectDetail key={view.id} {...props} id={view.id} onBack={back}
-      onEdit={project => setView({ kind: 'edit', project })} />}
+      onEdit={project => setView({ kind: 'edit', project })}
+      onWorkspace={() => setView({ kind: 'workspace', id: view.id, fromDetail: true })} />}
+    {view.kind === 'workspace' && <Workspace key={view.id} projectId={view.id} token={props.token} onExpired={props.onExpired}
+      backLabel={view.fromDetail ? 'Back to project' : 'Back to my workspaces'}
+      onBack={() => view.fromDetail ? setView({ kind: 'detail', id: view.id }) : back()} />}
     {(view.kind === 'create' || view.kind === 'edit') && <ProjectEditor project={view.kind === 'edit' ? view.project : undefined}
       token={props.token} onExpired={props.onExpired} onSaved={open}
       onCancel={() => view.kind === 'edit' ? open(view.project.id) : back()} />}

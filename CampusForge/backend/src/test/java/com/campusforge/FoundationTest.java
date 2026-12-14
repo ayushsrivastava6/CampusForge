@@ -82,9 +82,23 @@ class FoundationTest {
 
         var withTeams = Flyway.configure()
             .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-            .schemas(schema).load();
+            .schemas(schema).target("4").load();
         assertThat(withTeams.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(withTeams.info().current().getVersion().getVersion()).isEqualTo("4");
+        UUID memberId = UUID.randomUUID();
+        jdbc.update("INSERT INTO phase_one_upgrade.app_user (id, email, password_hash) VALUES (?, ?, ?)",
+            memberId, "phase-four@example.test", "fixture-only");
+        jdbc.update("INSERT INTO phase_one_upgrade.project_membership (project_id, user_id, role) VALUES (?, ?, 'MEMBER')",
+            projectId, memberId);
+
+        var withWorkspace = Flyway.configure()
+            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .schemas(schema).load();
+        assertThat(withWorkspace.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(withWorkspace.info().current().getVersion().getVersion()).isEqualTo("5");
+        assertThat(jdbc.queryForObject("""
+                SELECT role FROM phase_one_upgrade.project_membership WHERE project_id = ? AND user_id = ?
+                """, String.class, projectId, memberId)).isEqualTo("MEMBER");
         assertThat(jdbc.queryForObject("""
                 SELECT title FROM phase_one_upgrade.project WHERE id = ?
                 """, String.class, projectId)).isEqualTo("Existing draft");

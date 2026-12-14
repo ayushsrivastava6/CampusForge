@@ -34,6 +34,13 @@ public class MembershipService {
         }
     }
 
+    public boolean contains(UUID projectId, UUID userId) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM project_membership WHERE project_id = :project AND user_id = :user)
+                """)
+            .param("project", projectId).param("user", userId).query(Boolean.class).single();
+    }
+
     public int memberCount(UUID projectId) {
         return jdbc.sql("SELECT count(*) FROM project_membership WHERE project_id = :project")
             .param("project", projectId).query(Integer.class).single();
