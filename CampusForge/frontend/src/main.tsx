@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ApiError, describeError, request } from './identity'
 import type { AccessToken, Profile } from './identity'
+import { ProjectWorkspace } from './projects'
 import './styles.css'
 
 type Session = { token: string; expiresAt: number }
@@ -91,7 +92,7 @@ function AuthForm({ onLogin, sessionNotice }: { onLogin: (token: AccessToken) =>
   </>
 }
 
-function ProfileForm({ profile, token, onExpired }: { profile: Profile; token: string; onExpired: () => void }) {
+function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile; token: string; onExpired: () => void; onSaved: (profile: Profile) => void }) {
   const [displayName, setDisplayName] = useState(profile.displayName)
   const [bio, setBio] = useState(profile.bio)
   const [availability, setAvailability] = useState(profile.availability)
@@ -116,6 +117,7 @@ function ProfileForm({ profile, token, onExpired }: { profile: Profile; token: s
       setAvailability(updated.availability)
       setInterests(updated.interests)
       setSkills(updated.skills.join('\n'))
+      onSaved(updated)
       setSaved(true)
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) onExpired()
@@ -164,24 +166,32 @@ function ProfileForm({ profile, token, onExpired }: { profile: Profile; token: s
   </>
 }
 
+const sections = [
+  { id: 'discover', label: 'Discover' },
+  { id: 'mine', label: 'My projects' },
+  { id: 'profile', label: 'Profile' },
+] as const
+
 function App() {
+  const [view, setView] = useState<(typeof sections)[number]['id']>('discover')
   const [session, setSession] = useState<Session | null>(null)
   const [sessionNotice, setSessionNotice] = useState('')
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loadError, setLoadError] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
 
-  function signOut(notice = '') {
+  const signOut = useCallback((notice = '') => {
+    setView('discover')
     setSession(null)
     setProfile(null)
     setLoadError('')
     setSessionNotice(notice)
-  }
+  }, [])
+  const expire = useCallback(() => signOut('Your sign-in expired. Sign in again to continue.'), [signOut])
 
   useEffect(() => {
     if (!session) return
     let active = true
-    const expire = () => signOut('Your sign-in expired. Sign in again to continue.')
     const timeout = window.setTimeout(expire, Math.max(0, session.expiresAt - Date.now()))
     request<Profile>('/me/profile', 'GET', undefined, session.token).then(result => {
       if (active) setProfile(result)
@@ -194,18 +204,23 @@ function App() {
       active = false
       window.clearTimeout(timeout)
     }
-  }, [session, loadAttempt])
+  }, [session, loadAttempt, expire])
 
   return <main className="min-h-screen bg-slate-950 px-4 py-10 text-slate-50 sm:px-6">
-    <section className="mx-auto max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-6 sm:p-8">
+    <section className={`mx-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 sm:p-8 ${!session ? 'max-w-xl' : view === 'profile' ? 'max-w-2xl' : 'max-w-6xl'}`}>
       <header className="mb-6 flex items-center justify-between gap-4 border-b border-slate-700 pb-4">
         <p className="font-semibold text-emerald-300">CampusForge</p>
         {session && <button type="button" className={`text-sm ${secondary}`} onClick={() => signOut()}>Sign out</button>}
       </header>
+      {session && <nav aria-label="CampusForge" className="mb-7 flex flex-wrap gap-2">
+        {sections.map(section => <button key={section.id} type="button" aria-current={view === section.id ? 'page' : undefined}
+          className={`rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 ${view === section.id ? 'bg-emerald-300 text-slate-950' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'}`}
+          onClick={() => setView(section.id)}>{section.label}</button>)}
+      </nav>}
       {!session ? <AuthForm sessionNotice={sessionNotice} onLogin={token => {
         setSession({ token: token.accessToken, expiresAt: Date.now() + token.expiresIn * 1000 })
-      }} /> : profile ? <ProfileForm profile={profile} token={session.token}
-        onExpired={() => signOut('Your sign-in expired. Sign in again to continue.')} />
+      }} /> : view !== 'profile' ? <ProjectWorkspace key={view} mode={view} token={session.token} onExpired={expire} />
+        : profile ? <ProfileForm profile={profile} token={session.token} onExpired={expire} onSaved={setProfile} />
         : loadError ? <>
           <p role="alert" className="mb-3 text-rose-300">{loadError}</p>
           <button type="button" className={primary} onClick={() => {

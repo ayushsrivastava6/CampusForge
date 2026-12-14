@@ -58,6 +58,9 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                 .requestMatchers("/api/v1/me/profile").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/projects", "/api/v1/projects/{id}", "/api/v1/me/projects").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/v1/projects").authenticated()
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/projects/{id}").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized)
                 .accessDeniedHandler((request, response, exception) ->

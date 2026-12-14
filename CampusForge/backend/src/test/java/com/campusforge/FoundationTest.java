@@ -3,6 +3,7 @@ package com.campusforge;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.Base64;
+import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,7 +42,7 @@ class FoundationTest {
     }
 
     @Test
-    void upgradesExistingPhaseOneSchemaAndPreservesItsData() {
+    void upgradesExistingSchemasAndPreservesTheirData() {
         String schema = "phase_one_upgrade";
         Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
             .schemas(schema).target("1").load().migrate();
@@ -51,7 +52,7 @@ class FoundationTest {
 
         var upgraded = Flyway.configure()
             .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-            .schemas(schema).load();
+            .schemas(schema).target("2").load();
         assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("2");
         assertThat(jdbc.queryForObject("""
@@ -59,5 +60,20 @@ class FoundationTest {
                 """, OffsetDateTime.class)).isEqualTo(originalTimestamp);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM phase_one_upgrade.profile", Integer.class))
             .isZero();
+
+        UUID userId = UUID.randomUUID();
+        jdbc.update("INSERT INTO phase_one_upgrade.app_user (id, email, password_hash) VALUES (?, ?, ?)",
+            userId, "phase-two@example.test", "fixture-only");
+        jdbc.update("INSERT INTO phase_one_upgrade.profile (user_id, display_name) VALUES (?, ?)",
+            userId, "Phase Two Student");
+
+        var withProjects = Flyway.configure()
+            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .schemas(schema).load();
+        assertThat(withProjects.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(withProjects.info().current().getVersion().getVersion()).isEqualTo("3");
+        assertThat(jdbc.queryForObject("SELECT display_name FROM phase_one_upgrade.profile WHERE user_id = ?",
+            String.class, userId)).isEqualTo("Phase Two Student");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM phase_one_upgrade.project", Integer.class)).isZero();
     }
 }

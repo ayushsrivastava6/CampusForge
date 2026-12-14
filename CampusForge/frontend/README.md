@@ -1,1 +1,1 @@
-React and Vite frontend for registration, sign-in, and profile editing. See the project README for local setup.
+React and Vite frontend for registration, profile editing, project publishing, and discovery. See the project README for local setup.

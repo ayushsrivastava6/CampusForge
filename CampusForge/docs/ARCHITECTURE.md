@@ -20,7 +20,7 @@ Each backend module owns its service, persistence, DTOs and controller; cross-mo
 - Notification(id, recipientId, type, resourceId, readAt, createdAt)
 - RepositoryLink(id, projectId, URL)
 
-Owner is a membership; capacity includes owner. Apply transaction row lock on project before checking seats and accepting. Status transitions: application PENDING → ACCEPTED/REJECTED/WITHDRAWN; project DRAFT → OPEN → CLOSED/ARCHIVED. Define role slot arithmetic before implementing roles. Use UUID identifiers and UTC timestamps.
+Project capacity includes the owner. Phase 3 stores the owner on the project. Phase 4 must create owner memberships for existing projects and create both records together for new projects. Phase 3 reserves one space for the owner and requires the sum of planned role slots to fit within the remaining capacity. Apply transaction row lock on project before checking seats and accepting. Status transitions: application PENDING → ACCEPTED/REJECTED/WITHDRAWN; project DRAFT → OPEN → CLOSED/ARCHIVED, with CLOSED also allowed to transition to ARCHIVED. Define role assignment and seat checks with applications and membership. Use UUID identifiers and UTC timestamps.
 
 ## Security / reliability
 Password hashing with Spring Security; short-lived JWT access tokens; define refresh and revocation before implementing. Validate tokens, CORS, object-level permissions and DTO fields. Rate-limit authentication and messaging. Avoid sensitive payloads in logs. Use Flyway migrations, database constraints, pagination and transaction tests. WebSocket subscriptions and sends require membership. Start with polling notifications until real-time transport is needed.

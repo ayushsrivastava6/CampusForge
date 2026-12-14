@@ -2,9 +2,9 @@ package com.campusforge.profiles;
 
 import com.campusforge.api.ApiError;
 import com.campusforge.api.ApiException;
+import com.campusforge.skills.SkillCatalog;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -16,8 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProfileService {
     private final JdbcClient jdbc;
 
-    ProfileService(JdbcClient jdbc) {
+    private final SkillCatalog skillCatalog;
+
+    ProfileService(JdbcClient jdbc, SkillCatalog skillCatalog) {
         this.jdbc = jdbc;
+        this.skillCatalog = skillCatalog;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -50,7 +53,7 @@ public class ProfileService {
     @Transactional
     public ProfileController.Profile update(UUID userId, ProfileController.Update update) {
         List<String> skills = update.skills() == null ? null : update.skills().stream()
-            .map(skill -> skill.strip().replaceAll("(?U)\\s+", " ").toLowerCase(Locale.ROOT))
+            .map(SkillCatalog::normalize)
             .distinct()
             .sorted()
             .toList();
@@ -86,19 +89,9 @@ public class ProfileService {
     private void replaceSkills(UUID userId, List<String> skills) {
         jdbc.sql("DELETE FROM profile_skill WHERE profile_id = :id").param("id", userId).update();
         for (String skill : skills) {
-            jdbc.sql("""
-                    INSERT INTO skill (id, normalized_name) VALUES (:id, :name)
-                    ON CONFLICT (normalized_name) DO NOTHING
-                    """)
-                .param("id", UUID.randomUUID())
-                .param("name", skill)
-                .update();
-            jdbc.sql("""
-                    INSERT INTO profile_skill (profile_id, skill_id)
-                    SELECT :id, id FROM skill WHERE normalized_name = :name
-                    """)
+            jdbc.sql("INSERT INTO profile_skill (profile_id, skill_id) VALUES (:id, :skill)")
                 .param("id", userId)
-                .param("name", skill)
+                .param("skill", skillCatalog.resolve(skill))
                 .update();
         }
     }
