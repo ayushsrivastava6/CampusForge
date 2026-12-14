@@ -1,6 +1,9 @@
 spring:
   application:
     name: campusforge
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/campusforge}
     username: ${DATABASE_USER:campusforge}

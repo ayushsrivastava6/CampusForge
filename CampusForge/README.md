@@ -1,5 +1,5 @@
 # CampusForge
-Student collaboration platform. Phase 1 foundation; no real authentication or project features yet.
+Student collaboration platform. Students can register, sign in, and manage their profiles and skills.
 
 ## Windows development
 Install JDK 21, Node.js 24, and Docker Desktop. Start Docker Desktop before running the setup or backend tests.
@@ -26,6 +26,7 @@ $port = $postgres.NetworkSettings.Ports.'5432/tcp'[0].HostPort
 $env:DATABASE_URL = "jdbc:postgresql://127.0.0.1:${port}/$($postgresEnv.POSTGRES_DB)"
 $env:DATABASE_USER = $postgresEnv.POSTGRES_USER
 $env:DATABASE_PASSWORD = $postgresEnv.POSTGRES_PASSWORD
+$env:CAMPUSFORGE_JWT_SECRET = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
@@ -35,7 +36,7 @@ cd frontend
 npm.cmd ci
 npm.cmd run dev
 ```
-Open http://localhost:5173 and check http://localhost:8080/actuator/health.
+Open http://localhost:5173, create an account, sign in, and save your profile. The local signing key above changes each time you run the setup. That expires existing access tokens immediately after a backend restart. Check backend health at http://localhost:8080/actuator/health.
 
 If port 5432 is occupied, set `DATABASE_PORT` in `.env` before starting Compose. If port 8080 is occupied, set `$env:SERVER_PORT = 8081` before starting Spring Boot and `$env:CAMPUSFORGE_BACKEND_URL = 'http://localhost:8081'` before starting Vite.
 With Docker running, run `.\mvnw.cmd verify` from `backend`.

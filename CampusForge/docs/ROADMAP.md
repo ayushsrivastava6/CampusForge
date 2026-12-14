@@ -9,4 +9,4 @@
 7. Recommendations: deterministic baseline, evaluation set, then optional semantic matching. Exit: documented ranking metrics and explanations.
 8. GitHub links/integration and hardening: deploy, accessibility, logging, backups, documentation and demo.
 
-Next implementation task: scaffold Phase 1 only. Choose Spring Boot compatibility and dependency versions against official documentation; include a Maven wrapper, Docker Compose, environment template and smoke tests. Do not implement authentication until the foundation builds successfully.
+Phase 1 is verified. Phase 2 adds identity and profile management.

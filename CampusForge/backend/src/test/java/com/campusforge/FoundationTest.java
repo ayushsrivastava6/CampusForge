@@ -1,5 +1,9 @@
 package com.campusforge;
 
+import java.security.SecureRandom;
+import java.time.OffsetDateTime;
+import java.util.Base64;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -21,6 +25,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class FoundationTest {
     @Container static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-bookworm");
     @DynamicPropertySource static void database(DynamicPropertyRegistry registry) {
+        byte[] secret = new byte[32];
+        new SecureRandom().nextBytes(secret);
+        registry.add("CAMPUSFORGE_JWT_SECRET", () -> Base64.getEncoder().encodeToString(secret));
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
@@ -31,5 +38,26 @@ class FoundationTest {
         mvc.perform(get("/actuator/health")).andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("UP"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM schema_baseline", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void upgradesExistingPhaseOneSchemaAndPreservesItsData() {
+        String schema = "phase_one_upgrade";
+        Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .schemas(schema).target("1").load().migrate();
+        var originalTimestamp = OffsetDateTime.parse("2026-01-02T03:04:05Z");
+        jdbc.update("UPDATE phase_one_upgrade.schema_baseline SET initialized_at = ? WHERE id = 1",
+            originalTimestamp);
+
+        var upgraded = Flyway.configure()
+            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .schemas(schema).load();
+        assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("2");
+        assertThat(jdbc.queryForObject("""
+                SELECT initialized_at FROM phase_one_upgrade.schema_baseline WHERE id = 1
+                """, OffsetDateTime.class)).isEqualTo(originalTimestamp);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM phase_one_upgrade.profile", Integer.class))
+            .isZero();
     }
 }

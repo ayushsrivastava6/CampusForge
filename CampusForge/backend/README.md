@@ -1,1 +1,1 @@
-Spring Boot foundation. See root README for setup.
+Spring Boot API with PostgreSQL and Flyway. See the project README for local setup and docs/API.md for endpoint contracts.
