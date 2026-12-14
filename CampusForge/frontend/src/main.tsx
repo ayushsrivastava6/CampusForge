@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { ApiError, describeError, request } from './identity'
 import type { AccessToken, Profile } from './identity'
 import { ProjectWorkspace } from './projects'
+import { MyApplications } from './applications'
 import './styles.css'
 
 type Session = { token: string; expiresAt: number }
@@ -169,6 +170,7 @@ function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile;
 const sections = [
   { id: 'discover', label: 'Discover' },
   { id: 'mine', label: 'My projects' },
+  { id: 'applications', label: 'My applications' },
   { id: 'profile', label: 'Profile' },
 ] as const
 
@@ -219,7 +221,8 @@ function App() {
       </nav>}
       {!session ? <AuthForm sessionNotice={sessionNotice} onLogin={token => {
         setSession({ token: token.accessToken, expiresAt: Date.now() + token.expiresIn * 1000 })
-      }} /> : view !== 'profile' ? <ProjectWorkspace key={view} mode={view} token={session.token} onExpired={expire} />
+      }} /> : view === 'applications' ? <MyApplications token={session.token} onExpired={expire} />
+        : view !== 'profile' ? <ProjectWorkspace key={view} mode={view} token={session.token} onExpired={expire} />
         : profile ? <ProfileForm profile={profile} token={session.token} onExpired={expire} onSaved={setProfile} />
         : loadError ? <>
           <p role="alert" className="mb-3 text-rose-300">{loadError}</p>

@@ -14,13 +14,15 @@ Each backend module owns its service, persistence, DTOs and controller; cross-mo
 - Project(id, ownerId, title, description, status, capacity, createdAt)
 - ProjectSkill(projectId, skillId); RoleOpening(id, projectId, title, slots)
 - Application(id, projectId, applicantId, roleOpeningId nullable, pitch, status, timestamps), unique(projectId, applicantId)
-- Membership(projectId, userId, role, joinedAt), unique(projectId,userId)
+- Membership(projectId, userId, role, optionalRoleOpeningId, joinedAt), unique(projectId,userId)
 - Task(id, projectId, assigneeId nullable, title, description, status, position, updatedAt)
 - Message(id, projectId, senderId, body, createdAt)
 - Notification(id, recipientId, type, resourceId, readAt, createdAt)
 - RepositoryLink(id, projectId, URL)
 
-Project capacity includes the owner. Phase 3 stores the owner on the project. Phase 4 must create owner memberships for existing projects and create both records together for new projects. Phase 3 reserves one space for the owner and requires the sum of planned role slots to fit within the remaining capacity. Apply transaction row lock on project before checking seats and accepting. Status transitions: application PENDING → ACCEPTED/REJECTED/WITHDRAWN; project DRAFT → OPEN → CLOSED/ARCHIVED, with CLOSED also allowed to transition to ARCHIVED. Define role assignment and seat checks with applications and membership. Use UUID identifiers and UTC timestamps.
+Project capacity includes the owner. Flyway backfills owner memberships for existing projects, and project creation inserts the owner membership in the same transaction. Applications and project edits share a project row lock before changing status, accepting members, or checking capacity. Acceptance checks both total membership and any requested role's assigned member count, then inserts the membership and updates the application in the same transaction. A general application counts toward team capacity only. Role slots are upper limits within total capacity.
+
+Application transitions are PENDING → ACCEPTED/REJECTED/WITHDRAWN. Project transitions are DRAFT → OPEN → CLOSED/ARCHIVED and CLOSED → ARCHIVED. Closed projects can finish reviewing existing applications. Archived projects cannot add members. Use UUID identifiers and UTC timestamps.
 
 ## Security / reliability
 Password hashing with Spring Security; short-lived JWT access tokens; define refresh and revocation before implementing. Validate tokens, CORS, object-level permissions and DTO fields. Rate-limit authentication and messaging. Avoid sensitive payloads in logs. Use Flyway migrations, database constraints, pagination and transaction tests. WebSocket subscriptions and sends require membership. Start with polling notifications until real-time transport is needed.

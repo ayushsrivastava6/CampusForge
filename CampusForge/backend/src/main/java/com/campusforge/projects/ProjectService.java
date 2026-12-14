@@ -2,6 +2,8 @@ package com.campusforge.projects;
 
 import com.campusforge.api.ApiError;
 import com.campusforge.api.ApiException;
+import com.campusforge.applications.ApplicationService;
+import com.campusforge.memberships.MembershipService;
 import com.campusforge.skills.SkillCatalog;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -23,7 +25,9 @@ import static com.campusforge.projects.ProjectController.*;
 @Service
 class ProjectService {
     private static final String PROJECTS = """
-        SELECT p.*, ARRAY(
+        SELECT p.*, viewer.role AS viewer_role, (
+            SELECT count(*) FROM project_membership m WHERE m.project_id = p.id
+        ) AS member_count, ARRAY(
             SELECT s.normalized_name FROM project_skill ps JOIN skill s ON s.id = ps.skill_id
             WHERE ps.project_id = p.id ORDER BY s.normalized_name
         ) AS required_skills, COALESCE((
@@ -32,6 +36,7 @@ class ProjectService {
             FROM role_opening r WHERE r.project_id = p.id
         ), '[]'::jsonb) AS roles
         FROM project p
+        LEFT JOIN project_membership viewer ON viewer.project_id = p.id AND viewer.user_id = :viewer
         """;
     private static final String PAGE_ORDER = " ORDER BY p.created_at DESC, p.id DESC LIMIT :limit OFFSET :offset";
     private static final TypeReference<List<Role>> ROLES = new TypeReference<>() {};
@@ -40,13 +45,19 @@ class ProjectService {
     private final SkillCatalog skills;
     private final ObjectMapper json;
 
-    ProjectService(JdbcClient jdbc, SkillCatalog skills, ObjectMapper json) {
+    private final MembershipService memberships;
+    private final ApplicationService applications;
+
+    ProjectService(JdbcClient jdbc, SkillCatalog skills, ObjectMapper json,
+                   MembershipService memberships, ApplicationService applications) {
+        this.memberships = memberships;
+        this.applications = applications;
         this.jdbc = jdbc;
         this.skills = skills;
         this.json = json;
     }
 
-    ProjectPage discover(Discovery filters) {
+    ProjectPage discover(UUID userId, Discovery filters) {
         return page(jdbc.sql(PROJECTS + """
             WHERE p.status = 'OPEN'
               AND (:query = '' OR strpos(lower(p.title), lower(:query)) > 0
@@ -59,6 +70,7 @@ class ProjectService {
                   SELECT 1 FROM role_opening r WHERE r.project_id = p.id AND r.normalized_title = :role
               ))
             """ + PAGE_ORDER)
+            .param("viewer", userId)
             .param("query", orEmpty(filters.query()).strip())
             .param("skill", SkillCatalog.normalize(orEmpty(filters.skill())))
             .param("role", SkillCatalog.normalize(orEmpty(filters.role()))), filters.pagination());
@@ -66,12 +78,12 @@ class ProjectService {
 
     ProjectPage mine(UUID userId, Pagination pagination) {
         return page(jdbc.sql(PROJECTS + "WHERE p.owner_id = :owner" + PAGE_ORDER)
-            .param("owner", userId), pagination);
+            .param("owner", userId).param("viewer", userId), pagination);
     }
 
     Project get(UUID userId, UUID id) {
-        return jdbc.sql(PROJECTS + "WHERE p.id = :id AND (p.status = 'OPEN' OR p.owner_id = :owner)")
-            .param("id", id).param("owner", userId)
+        return jdbc.sql(PROJECTS + "WHERE p.id = :id AND (p.status = 'OPEN' OR viewer.user_id IS NOT NULL)")
+            .param("id", id).param("viewer", userId)
             .query(this::readProject).optional()
             .orElseThrow(() -> new ApiException(404, "PROJECT_NOT_FOUND", "Project could not be found."));
     }
@@ -88,6 +100,7 @@ class ProjectService {
             .param("id", id).param("owner", owner).param("title", requiredText(request.title(), "title"))
             .param("description", requiredText(request.description(), "description")).param("capacity", request.capacity())
             .update();
+        memberships.registerOwner(id, owner);
         replaceSkills(id, requiredSkills);
         saveRoles(id, roles);
         return get(owner, id);
@@ -105,10 +118,16 @@ class ProjectService {
         Status status = request.status() == null ? current.status() : request.status();
         validateTransition(current.status(), status);
         int capacity = request.capacity() == null ? current.capacity() : request.capacity();
+        if (capacity < current.memberCount()) {
+            throw new ApiException(409, "PROJECT_CAPACITY_IN_USE", "Capacity cannot be below the existing team size.");
+        }
         List<RoleInput> roleInputs = request.roles() == null
             ? current.roles().stream().map(role -> new RoleInput(role.title(), role.slots())).toList()
             : request.roles();
         Map<String, RoleInput> roles = validateRoles(roleInputs, capacity);
+        if (request.roles() != null) {
+            checkRoleChanges(id, current.roles(), roles);
+        }
 
         jdbc.sql("""
                 UPDATE project SET title = :title, description = :description, capacity = :capacity, status = :status
@@ -147,7 +166,8 @@ class ProjectService {
         return new Project(row.getObject("id", UUID.class), row.getObject("owner_id", UUID.class),
             row.getString("title"), row.getString("description"), row.getInt("capacity"),
             Status.valueOf(row.getString("status")), row.getObject("created_at", OffsetDateTime.class).toInstant(),
-            Arrays.asList((String[]) row.getArray("required_skills").getArray()), roles);
+            Arrays.asList((String[]) row.getArray("required_skills").getArray()), roles,
+            row.getString("viewer_role"), row.getInt("member_count"));
     }
 
     private void replaceSkills(UUID id, List<String> names) {
@@ -155,6 +175,19 @@ class ProjectService {
         for (String name : names) {
             jdbc.sql("INSERT INTO project_skill (project_id, skill_id) VALUES (:id, :skill)")
                 .param("id", id).param("skill", skills.resolve(name)).update();
+        }
+    }
+
+    private void checkRoleChanges(UUID projectId, List<Role> existing, Map<String, RoleInput> updated) {
+        for (Role role : existing) {
+            RoleInput next = updated.get(SkillCatalog.normalize(role.title()));
+            if (next == null && applications.hasRoleApplications(projectId, role.id())) {
+                throw new ApiException(409, "ROLE_IN_USE", "A role with application history cannot be removed.");
+            }
+            if (next != null && next.slots() < role.slots()
+                    && next.slots() < memberships.assignedRoleCount(projectId, role.id())) {
+                throw new ApiException(409, "ROLE_CAPACITY_IN_USE", "Role slots cannot be below the number of assigned members.");
+            }
         }
     }
 

@@ -9,4 +9,4 @@
 7. Recommendations: deterministic baseline, evaluation set, then optional semantic matching. Exit: documented ranking metrics and explanations.
 8. GitHub links/integration and hardening: deploy, accessibility, logging, backups, documentation and demo.
 
-Phases 1 and 2 are verified. Phase 3 adds project publishing and discovery.
+Phases 1 through 3 are verified. Phase 4 adds applications and teams.

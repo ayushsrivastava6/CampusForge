@@ -8,7 +8,7 @@ All paths below are relative to /api/v1. JSON DTOs; use consistent errors (statu
 | GET/PATCH | /me/profile | Current user |
 | GET | /projects | Authenticated; open projects |
 | POST | /projects | Authenticated |
-| GET | /projects/{id} | Authenticated for open projects; owner for other statuses |
+| GET | /projects/{id} | Authenticated for open projects; team members for other statuses |
 | GET | /me/projects | Current owner |
 | PATCH | /projects/{id} | Owner |
 | POST | /projects/{id}/applications | Non-owner student |
@@ -39,7 +39,15 @@ All paths below are relative to /api/v1. JSON DTOs; use consistent errors (statu
 - Creation returns 201 and the saved project. Responses include `id`, `ownerId`, `status`, `createdAt`, and the project fields above. Each saved role also has an `id`.
 - Owners can PATCH project fields and `status`. Omitted or null values preserve stored values. A supplied skills or roles list replaces the existing list. Send an empty array to clear it. Drafts can be published (`OPEN`). Open projects can be closed or archived, and closed projects can be archived. Archived projects are read-only. Invalid transitions return 409.
 - Discovery returns only open projects. It accepts a case-insensitive substring `query` for the title or description, plus exact normalized `skill` and `role` filters. The owner list returns the signed-in student's projects in all statuses. Both lists return `items`, zero-based `page` (default 0, maximum 10,000), `size` (default 12, maximum 50), and `hasNext`, ordered by newest creation time and descending ID as a tiebreaker.
-- A signed-in non-owner receives 404 for any unpublished, closed, or archived project and 403 when trying to edit an open project. Application and membership access rules come in Phase 4.
+- Responses include `memberCount` and `viewerRole` (`OWNER`, `MEMBER`, or null). A signed-in student outside the team receives 404 for any unpublished, closed, or archived project. Project edits require ownership. Capacity cannot fall below current membership, role slots cannot fall below current assignments, and a role with application history cannot be removed.
+
+## Applications and teams
+
+- Submit a 1–1,000-character `pitch` and an optional `roleOpeningId` for the same project. Submission returns 201 with a `PENDING` application. Only an open project can receive applications. Owners cannot apply to their own project. Each student can apply at most once per project, including after withdrawal or rejection. Duplicate applications, full teams, and full roles return 409.
+- Owners list applications for their project. Students list their own via `/me/applications`, optionally filtered by `projectId`. Both lists use the project pagination shape. Applications include status, pitch, the applicant's display name, the project and optional role, and UTC creation and update timestamps. Lists are ordered by newest submission then descending ID.
+- PATCH accepts `status`. The applicant can withdraw a pending application. The owner can reject or accept it. Acceptance is available on open and closed projects and creates membership in the same transaction. Archived projects cannot add members. Existing pending applications can still be rejected or withdrawn.
+- The project owner counts toward total capacity. An accepted application for a specific role also counts against that role's slot limit. General applications count only toward total capacity. Role slots do not reserve seats. A capacity or state conflict returns 409 and leaves the application unchanged.
+- The team roster returns member IDs, display names, team roles, optional role titles, and join timestamps. Only team members can read it. Existing Phase 3 projects receive owner memberships during migration.
 
 ## Later endpoints
-Application creation: pitch and optional roleOpeningId. Decision body: status. Return 409 for duplicate or capacity/state conflict, 403 for forbidden action, 404 for unavailable/private resource, 400 for invalid fields. Verify path parent/child ownership for every nested operation.
+Tasks, messages, notifications, recommendations, and repository links are reserved for later phases.

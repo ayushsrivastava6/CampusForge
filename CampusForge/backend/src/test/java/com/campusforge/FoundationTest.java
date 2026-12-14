@@ -69,11 +69,27 @@ class FoundationTest {
 
         var withProjects = Flyway.configure()
             .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-            .schemas(schema).load();
+            .schemas(schema).target("3").load();
         assertThat(withProjects.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(withProjects.info().current().getVersion().getVersion()).isEqualTo("3");
         assertThat(jdbc.queryForObject("SELECT display_name FROM phase_one_upgrade.profile WHERE user_id = ?",
             String.class, userId)).isEqualTo("Phase Two Student");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM phase_one_upgrade.project", Integer.class)).isZero();
+        UUID projectId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO phase_one_upgrade.project (id, owner_id, title, description, capacity, status)
+                VALUES (?, ?, 'Existing draft', 'A Phase 3 project', 4, 'DRAFT')
+                """, projectId, userId);
+
+        var withTeams = Flyway.configure()
+            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .schemas(schema).load();
+        assertThat(withTeams.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(withTeams.info().current().getVersion().getVersion()).isEqualTo("4");
+        assertThat(jdbc.queryForObject("""
+                SELECT title FROM phase_one_upgrade.project WHERE id = ?
+                """, String.class, projectId)).isEqualTo("Existing draft");
+        assertThat(jdbc.queryForObject("""
+                SELECT role FROM phase_one_upgrade.project_membership WHERE project_id = ? AND user_id = ?
+                """, String.class, projectId, userId)).isEqualTo("OWNER");
     }
 }

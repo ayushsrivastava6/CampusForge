@@ -61,6 +61,10 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/projects", "/api/v1/projects/{id}", "/api/v1/me/projects").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/v1/projects").authenticated()
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/projects/{id}").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/projects/{id}/applications", "/api/v1/me/applications",
+                    "/api/v1/projects/{id}/members").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/v1/projects/{id}/applications").authenticated()
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/projects/{id}/applications/{applicationId}").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized)
                 .accessDeniedHandler((request, response, exception) ->

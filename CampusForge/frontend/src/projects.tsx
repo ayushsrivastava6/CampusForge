@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, describeError, request } from './identity'
+import { ProjectParticipation } from './applications'
 
 type Status = 'DRAFT' | 'OPEN' | 'CLOSED' | 'ARCHIVED'
 type Project = {
@@ -8,6 +9,8 @@ type Project = {
   title: string
   description: string
   capacity: number
+  memberCount: number
+  viewerRole: 'OWNER' | 'MEMBER' | null
   status: Status
   requiredSkills: string[]
   roles: { id: string; title: string; slots: number }[]
@@ -172,7 +175,7 @@ function ProjectDetail({ id, mode, token, onExpired, onBack, onEdit }: Props & {
     {project && <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="break-words text-3xl font-semibold tracking-tight">{project.title}</h1>
-        <p className="text-sm text-slate-300">{statuses[project.status]} · Capacity {project.capacity}</p>
+        <p className="text-sm text-slate-300">{statuses[project.status]} · {project.memberCount} of {project.capacity} seats filled</p>
       </div>
       <p className="my-5 whitespace-pre-wrap break-words text-slate-200">{project.description}</p>
       {project.requiredSkills.length > 0 && <div className="my-6">
@@ -196,6 +199,9 @@ function ProjectDetail({ id, mode, token, onExpired, onBack, onEdit }: Props & {
         {(project.status === 'OPEN' || project.status === 'CLOSED') &&
           <button type="button" disabled={busy} className={secondary} onClick={() => void changeStatus('ARCHIVED')}>Archive project</button>}
       </div>}
+      <ProjectParticipation project={project} token={token} onExpired={onExpired} onAccepted={() => {
+        setProject(current => current && ({ ...current, memberCount: current.memberCount + 1 }))
+      }} />
     </>}
   </section>
 }

@@ -31,8 +31,8 @@ class ProjectController {
     }
 
     @GetMapping("/api/v1/projects")
-    ProjectPage discover(@Valid @ModelAttribute Discovery filters) {
-        return projects.discover(filters);
+    ProjectPage discover(@AuthenticationPrincipal Jwt principal, @Valid @ModelAttribute Discovery filters) {
+        return projects.discover(userId(principal), filters);
     }
 
     @GetMapping("/api/v1/me/projects")
@@ -64,7 +64,7 @@ class ProjectController {
     enum Status { DRAFT, OPEN, CLOSED, ARCHIVED }
 
     record Project(UUID id, UUID ownerId, String title, String description, int capacity, Status status,
-                   Instant createdAt, List<String> requiredSkills, List<Role> roles) {}
+                   Instant createdAt, List<String> requiredSkills, List<Role> roles, String viewerRole, int memberCount) {}
 
     record ProjectPage(List<Project> items, int page, int size, boolean hasNext) {}
 
