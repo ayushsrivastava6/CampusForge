@@ -41,6 +41,7 @@ class ApplicationTest {
     private static final String ROOT = "/api/v1";
     private static final String PROJECTS = ROOT + "/projects";
     private static final String MINE = ROOT + "/me/applications";
+    private static final String NOTIFICATIONS = ROOT + "/me/notifications";
 
     @Container
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-bookworm");
@@ -188,6 +189,84 @@ class ApplicationTest {
                 ON a.project_id = m.project_id AND a.applicant_id = m.user_id
                 WHERE m.project_id = ? AND a.status = 'ACCEPTED'
                 """, Integer.class, projectId)).isEqualTo(1);
+        assertThat(jdbc.queryForList("""
+                SELECT n.type FROM notification n JOIN project_application a ON a.id = n.application_id
+                WHERE a.project_id = ?
+                """, String.class, projectId))
+            .containsExactlyInAnyOrder("APPLICATION_RECEIVED", "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED");
+    }
+
+    @Test
+    void routesApplicationAndTeamEventsOnlyToTheirIntendedRecipients() throws Exception {
+        String project = publish(draft(4, 0));
+        String first = applicationId(apply(project, applicant, Map.of("pitch", "I can join.")));
+        decision(project, first, owner, "ACCEPTED").andExpect(status().isOk());
+        String second = applicationId(apply(project, other, Map.of("pitch", "I can also join.")));
+        decision(project, second, owner, "ACCEPTED").andExpect(status().isOk());
+        decision(project, second, owner, "ACCEPTED").andExpect(status().isConflict());
+
+        mvc.perform(get(NOTIFICATIONS).header("Authorization", applicant))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[*].type", contains("TEAM_MEMBER_JOINED", "APPLICATION_ACCEPTED")))
+            .andExpect(jsonPath("$.items[0].applicationId").doesNotExist())
+            .andExpect(jsonPath("$.items[1].applicationId").value(first));
+        mvc.perform(get(NOTIFICATIONS).header("Authorization", other))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[*].type", contains("APPLICATION_ACCEPTED")))
+            .andExpect(jsonPath("$.items[0].projectId").value(project));
+        mvc.perform(get(NOTIFICATIONS).header("Authorization", owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[*].type", contains("APPLICATION_RECEIVED", "APPLICATION_RECEIVED")));
+
+        String later = publish(draft(4, 0));
+        String rejected = applicationId(apply(later, applicant, Map.of("pitch", "Another project.")));
+        decision(later, rejected, owner, "REJECTED").andExpect(status().isOk());
+        String withdrawn = applicationId(apply(later, other, Map.of("pitch", "A temporary plan.")));
+        decision(later, withdrawn, other, "WITHDRAWN").andExpect(status().isOk());
+        mvc.perform(get(NOTIFICATIONS).header("Authorization", applicant))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].type").value("APPLICATION_REJECTED"));
+        mvc.perform(get(NOTIFICATIONS).header("Authorization", owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].type").value("APPLICATION_WITHDRAWN"));
+        mvc.perform(get(NOTIFICATIONS + "/unread-count").header("Authorization", other))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(1));
+    }
+
+    @Test
+    void unreadStateIsPrivatePersistentAndSupportsPagingAndFiltering() throws Exception {
+        String project = publish(draft(4, 0));
+        applicationId(apply(project, applicant, Map.of("pitch", "First pitch.")));
+        String latest = applicationId(apply(project, other, Map.of("pitch", "Second pitch.")));
+
+        mvc.perform(get(NOTIFICATIONS)).andExpect(status().isUnauthorized());
+        mvc.perform(get(NOTIFICATIONS + "/unread-count")).andExpect(status().isUnauthorized());
+        var response = mvc.perform(get(NOTIFICATIONS).param("unreadOnly", "true").param("size", "1")
+                .header("Authorization", owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].applicationId").value(latest))
+            .andExpect(jsonPath("$.hasNext").value(true))
+            .andReturn().getResponse().getContentAsString();
+        String id = json.readTree(response).at("/items/0/id").asText();
+        mvc.perform(get(NOTIFICATIONS).header("Authorization", applicant))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        mark(id, applicant, true).andExpect(status().isNotFound());
+        mark(id, owner, true).andExpect(status().isOk()).andExpect(jsonPath("$.readAt").exists());
+        String firstReadAt = jdbc.queryForObject("SELECT read_at::text FROM notification WHERE id = ?", String.class,
+            UUID.fromString(id));
+        mark(id, owner, true).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT read_at::text FROM notification WHERE id = ?", String.class,
+            UUID.fromString(id))).isEqualTo(firstReadAt);
+        mvc.perform(get(NOTIFICATIONS + "/unread-count").header("Authorization", owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(1));
+        mvc.perform(get(NOTIFICATIONS).param("unreadOnly", "true").header("Authorization", owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
+        mark(id, owner, false).andExpect(status().isOk()).andExpect(jsonPath("$.readAt").doesNotExist());
+        mvc.perform(get(NOTIFICATIONS + "/unread-count").header("Authorization", owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.unreadCount").value(2));
+    }
+
+    private ResultActions mark(String id, String token, boolean read) throws Exception {
+        return mvc.perform(patch(NOTIFICATIONS + "/" + id).header("Authorization", token)
+            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("read", read))));
     }
 
     private Callable<Integer> acceptTogether(CyclicBarrier ready, String project, String application) {

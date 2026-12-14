@@ -2,6 +2,7 @@ package com.campusforge.applications;
 
 import com.campusforge.api.ApiException;
 import com.campusforge.memberships.MembershipService;
+import com.campusforge.notifications.NotificationService;
 import com.campusforge.projects.ProjectAccess;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -29,10 +30,14 @@ public class ApplicationService {
     private final ProjectAccess projects;
     private final MembershipService memberships;
 
-    ApplicationService(JdbcClient jdbc, ProjectAccess projects, MembershipService memberships) {
+    private final NotificationService notifications;
+
+    ApplicationService(JdbcClient jdbc, ProjectAccess projects, MembershipService memberships,
+                       NotificationService notifications) {
         this.jdbc = jdbc;
         this.projects = projects;
         this.memberships = memberships;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -58,6 +63,7 @@ public class ApplicationService {
         }
 
         requireSeat(projectId, project.capacity(), input.roleOpeningId());
+        notifications.recordApplicationEvent(id, project.ownerId(), applicant, NotificationService.Type.APPLICATION_RECEIVED);
         return find(projectId, id, applicant);
     }
 
@@ -95,6 +101,15 @@ public class ApplicationService {
         }
         jdbc.sql("UPDATE project_application SET status = :status, updated_at = clock_timestamp() WHERE id = :id")
             .param("status", decision.name()).param("id", applicationId).update();
+        var type = switch (decision) {
+            case ACCEPTED -> NotificationService.Type.APPLICATION_ACCEPTED;
+            case REJECTED -> NotificationService.Type.APPLICATION_REJECTED;
+            case WITHDRAWN -> NotificationService.Type.APPLICATION_WITHDRAWN;
+        };
+        notifications.recordApplicationEvent(applicationId, owner ? current.applicantId() : project.ownerId(), actor, type);
+        if (decision == DecisionStatus.ACCEPTED) {
+            notifications.recordTeamJoin(applicationId, projectId, current.applicantId());
+        }
         return find(projectId, applicationId, actor);
     }
 

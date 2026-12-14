@@ -93,7 +93,7 @@ class FoundationTest {
 
         var withWorkspace = Flyway.configure()
             .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-            .schemas(schema).load();
+            .schemas(schema).target("5").load();
         assertThat(withWorkspace.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(withWorkspace.info().current().getVersion().getVersion()).isEqualTo("5");
         assertThat(jdbc.queryForObject("""
@@ -105,5 +105,19 @@ class FoundationTest {
         assertThat(jdbc.queryForObject("""
                 SELECT role FROM phase_one_upgrade.project_membership WHERE project_id = ? AND user_id = ?
                 """, String.class, projectId, userId)).isEqualTo("OWNER");
+
+        jdbc.update("""
+                INSERT INTO phase_one_upgrade.workspace_task (id, project_id, title, status)
+                VALUES (?, ?, 'Existing task', 'TODO')
+                """, UUID.randomUUID(), projectId);
+        var withNotifications = Flyway.configure()
+            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .schemas(schema).load();
+        assertThat(withNotifications.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(withNotifications.info().current().getVersion().getVersion()).isEqualTo("6");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM phase_one_upgrade.workspace_task WHERE project_id = ?
+                """, Integer.class, projectId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM phase_one_upgrade.notification", Integer.class)).isZero();
     }
 }

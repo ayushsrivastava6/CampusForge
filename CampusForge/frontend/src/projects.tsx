@@ -303,8 +303,12 @@ function ProjectEditor({ project, token, onExpired, onCancel, onSaved }: {
   </section>
 }
 
-export function ProjectWorkspace(props: Props) {
-  const [view, setView] = useState<ProjectView>({ kind: 'list' })
+export function ProjectWorkspace({ initialProjectId, ...props }: Props & { initialProjectId?: string }) {
+  const [view, setView] = useState<ProjectView>(() => {
+    if (!initialProjectId) return { kind: 'list' }
+    return props.mode === 'workspaces' ? { kind: 'workspace', id: initialProjectId, fromDetail: false }
+      : { kind: 'detail', id: initialProjectId }
+  })
   function open(id: string) {
     setView(props.mode === 'workspaces' ? { kind: 'workspace', id, fromDetail: false } : { kind: 'detail', id })
   }

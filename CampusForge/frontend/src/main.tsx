@@ -5,6 +5,8 @@ import { ApiError, describeError, request } from './identity'
 import type { AccessToken, Profile } from './identity'
 import { ProjectWorkspace } from './projects'
 import { MyApplications } from './applications'
+import { Notifications, useUnreadNotifications } from './notifications'
+import type { NotificationTarget } from './notifications'
 import './styles.css'
 
 type Session = { token: string; expiresAt: number }
@@ -172,11 +174,14 @@ const sections = [
   { id: 'mine', label: 'My projects' },
   { id: 'workspaces', label: 'My workspaces' },
   { id: 'applications', label: 'My applications' },
+  { id: 'notifications', label: 'Notifications' },
   { id: 'profile', label: 'Profile' },
 ] as const
 
 function App() {
   const [view, setView] = useState<(typeof sections)[number]['id']>('discover')
+  const [targetProjectId, setTargetProjectId] = useState<string>()
+  const [notificationRevision, setNotificationRevision] = useState(0)
   const [session, setSession] = useState<Session | null>(null)
   const [sessionNotice, setSessionNotice] = useState('')
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -185,12 +190,20 @@ function App() {
 
   const signOut = useCallback((notice = '') => {
     setView('discover')
+    setTargetProjectId(undefined)
     setSession(null)
     setProfile(null)
     setLoadError('')
     setSessionNotice(notice)
   }, [])
   const expire = useCallback(() => signOut('Your sign-in expired. Sign in again to continue.'), [signOut])
+
+  const unreadCount = useUnreadNotifications(session?.token, notificationRevision, expire)
+
+  function openNotification(target: NotificationTarget, projectId: string) {
+    setTargetProjectId(projectId)
+    setView(target)
+  }
 
   useEffect(() => {
     if (!session) return
@@ -217,13 +230,24 @@ function App() {
       </header>
       {session && <nav aria-label="CampusForge" className="mb-7 flex flex-wrap gap-2">
         {sections.map(section => <button key={section.id} type="button" aria-current={view === section.id ? 'page' : undefined}
+          aria-label={section.id === 'notifications' && unreadCount > 0 ? `Notifications, ${unreadCount} unread` : undefined}
           className={`rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 ${view === section.id ? 'bg-emerald-300 text-slate-950' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'}`}
-          onClick={() => setView(section.id)}>{section.label}</button>)}
+          onClick={() => {
+            setTargetProjectId(undefined)
+            setView(section.id)
+          }}>{section.label}
+          {section.id === 'notifications' && unreadCount > 0 && <span
+            className="ml-2 rounded-full bg-slate-950 px-1.5 py-0.5 text-xs text-emerald-300"
+            aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+        </button>)}
       </nav>}
       {!session ? <AuthForm sessionNotice={sessionNotice} onLogin={token => {
         setSession({ token: token.accessToken, expiresAt: Date.now() + token.expiresIn * 1000 })
       }} /> : view === 'applications' ? <MyApplications token={session.token} onExpired={expire} />
-        : view !== 'profile' ? <ProjectWorkspace key={view} mode={view} token={session.token} onExpired={expire} />
+        : view === 'notifications' ? <Notifications token={session.token} onExpired={expire}
+          onChanged={() => setNotificationRevision(value => value + 1)} onOpen={openNotification} />
+        : view !== 'profile' ? <ProjectWorkspace key={targetProjectId ? `${view}/${targetProjectId}` : view} mode={view} token={session.token} onExpired={expire}
+          initialProjectId={targetProjectId} />
         : profile ? <ProfileForm profile={profile} token={session.token} onExpired={expire} onSaved={setProfile} />
         : loadError ? <>
           <p role="alert" className="mb-3 text-rose-300">{loadError}</p>

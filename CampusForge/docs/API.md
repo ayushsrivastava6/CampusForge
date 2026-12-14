@@ -20,6 +20,7 @@ All paths below are relative to /api/v1. JSON DTOs; use consistent errors (statu
 | PATCH | /projects/{id}/tasks/{taskId} | Member |
 | GET/POST | /projects/{id}/messages | Member |
 | GET | /me/notifications | Recipient |
+| GET | /me/notifications/unread-count | Recipient |
 | PATCH | /me/notifications/{id} | Recipient |
 | GET | /me/recommendations | Later |
 | POST | /projects/{id}/repository-links | Owner; later |
@@ -57,6 +58,14 @@ All paths below are relative to /api/v1. JSON DTOs; use consistent errors (statu
 - Send messages with plain-text `body` (1–2,000 characters). The sender comes from the signed-in account. Each member can send up to 20 messages per minute per project. Additional sends return 429.
 - GET messages returns `items` in chronological order and `hasMore`. Default size is 30 (maximum 50). With no cursor it returns the latest messages. Supply either `before` to load an older page or `after` to fetch new messages, using the ID of a message from the same project. `hasMore` refers to the requested direction.
 
+## Notifications
+
+- The inbox records new applications and withdrawals for project owners, acceptances and rejections for applicants, and new team members for existing teammates. The acceptance notice confirms membership. The owner who accepted the application does not receive a separate team notice.
+- GET lists only the signed-in student's notifications. It accepts the project pagination parameters and optional `unreadOnly=true`. Results sort by newest creation time then descending ID. Each item includes its type, project ID and title, actor display name, timestamps, and an application ID on application notices.
+- GET `/me/notifications/unread-count` returns `{ "unreadCount": number }`. The app polls the count and the open inbox every eight seconds.
+- PATCH accepts `{ "read": true }` or `{ "read": false }`. Marking a notification read again preserves the first read timestamp. Marking it unread clears `readAt`. Missing or other students' IDs return 404.
+- Notifications are created in the same transaction as each successful action. The migration starts with an empty inbox for existing activity.
+
 ## Later endpoints
 
-Notifications, recommendations, and repository links are reserved for later phases.
+Recommendations and repository links are reserved for later phases.

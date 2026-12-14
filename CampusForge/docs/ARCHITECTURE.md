@@ -17,7 +17,7 @@ Each backend module owns its service, persistence, DTOs and controller; cross-mo
 - Membership(projectId, userId, role, optionalRoleOpeningId, joinedAt), unique(projectId,userId)
 - Task(id, projectId, assigneeId nullable, title, description, status, position, updatedAt)
 - Message(id, projectId, senderId, body, position, createdAt)
-- Notification(id, recipientId, type, resourceId, readAt, createdAt)
+- Notification(id, recipientId, actorId, type, applicationId, readAt, createdAt), unique(recipientId, applicationId, type)
 - RepositoryLink(id, projectId, URL)
 
 Project capacity includes the owner. Flyway backfills owner memberships for existing projects, and project creation inserts the owner membership in the same transaction. Applications and project edits share a project row lock before changing status, accepting members, or checking capacity. Acceptance checks both total membership and any requested role's assigned member count, then inserts the membership and updates the application in the same transaction. A general application counts toward team capacity only. Role slots are upper limits within total capacity.
@@ -25,6 +25,8 @@ Project capacity includes the owner. Flyway backfills owner memberships for exis
 Application transitions are PENDING → ACCEPTED/REJECTED/WITHDRAWN. Project transitions are DRAFT → OPEN → CLOSED/ARCHIVED and CLOSED → ARCHIVED. Closed projects can finish reviewing existing applications. Archived projects cannot add members. Use UUID identifiers and UTC timestamps.
 
 Task assignments and message senders reference membership in the same project. Workspace writes use the project lock so archiving and message rate checks stay consistent with concurrent writes. Boards are ordered by task creation position within each status. The UI polls the active board or conversation every four seconds. Conversation polling uses a forward message cursor, and older history loads separately.
+
+Application and team notifications are database records committed with the corresponding submission, decision, or membership. Queries and read-state updates are scoped to the recipient. The browser polls for inbox changes.
 
 ## Security / reliability
 Password hashing with Spring Security; short-lived JWT access tokens; define refresh and revocation before implementing. Validate tokens, CORS, object-level permissions and DTO fields. Rate-limit authentication and messaging. Avoid sensitive payloads in logs. Use Flyway migrations, database constraints, pagination and transaction tests. WebSocket subscriptions and sends require membership. Start with polling notifications until real-time transport is needed.
