@@ -2,28 +2,45 @@
 Student collaboration platform. Phase 1 foundation; no real authentication or project features yet.
 
 ## Windows development
-From repository root, copy the template and edit its password:
+Install JDK 21, Node.js 24, and Docker Desktop. Start Docker Desktop before running the setup or backend tests.
+
+From the `CampusForge` directory containing `compose.yaml`, copy the template and set a local password.
 ```powershell
 Copy-Item .env.example .env
 notepad .env
 docker compose up -d --wait
 ```
-Then open a separate terminal in the root, load the local database variables and start the backend:
+Open a separate PowerShell terminal in the same directory. Read the credentials and port from the running PostgreSQL container, then start the backend.
 ```powershell
-Get-Content .env | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process') } }
+$containerId = docker compose ps -q postgres
+if ($LASTEXITCODE -ne 0 -or -not $containerId) { throw 'Start Compose PostgreSQL first.' }
+$containerJson = docker inspect --format '{{json .}}' $containerId
+if ($LASTEXITCODE -ne 0) { throw 'Could not read the PostgreSQL container configuration.' }
+$postgres = $containerJson | ConvertFrom-Json
+$postgresEnv = @{}
+foreach ($entry in $postgres.Config.Env) {
+    $name, $value = $entry -split '=', 2
+    $postgresEnv[$name] = $value
+}
+$port = $postgres.NetworkSettings.Ports.'5432/tcp'[0].HostPort
+$env:DATABASE_URL = "jdbc:postgresql://127.0.0.1:${port}/$($postgresEnv.POSTGRES_DB)"
+$env:DATABASE_USER = $postgresEnv.POSTGRES_USER
+$env:DATABASE_PASSWORD = $postgresEnv.POSTGRES_PASSWORD
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
-Open another terminal:
+Open another PowerShell terminal in the directory containing `compose.yaml`.
 ```powershell
 cd frontend
-npm ci
-npm run dev
+npm.cmd ci
+npm.cmd run dev
 ```
 Open http://localhost:5173 and check http://localhost:8080/actuator/health.
-Run backend tests with Docker running: `cd backend; .\mvnw.cmd verify`.
-Run frontend build: `cd frontend; npm run build`.
-Stop database from root: `docker compose down` (retains data).
+
+If port 5432 is occupied, set `DATABASE_PORT` in `.env` before starting Compose. If port 8080 is occupied, set `$env:SERVER_PORT = 8081` before starting Spring Boot and `$env:CAMPUSFORGE_BACKEND_URL = 'http://localhost:8081'` before starting Vite.
+With Docker running, run `.\mvnw.cmd verify` from `backend`.
+Run `npm.cmd run build` from `frontend`.
+Run `docker compose down` from the directory containing `compose.yaml` to stop PostgreSQL and retain its data.
 
 ## Architecture
 See docs/MVP.md, docs/ARCHITECTURE.md, docs/API.md and docs/ROADMAP.md.
