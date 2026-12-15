@@ -6,8 +6,15 @@ export type Profile = {
   bio: string
   availability: string
   preferredSchedule: Schedule
+  recruitingVisible: boolean
   interests: string
   skills: string[]
+  collegeName: string
+  rollNumber: string
+  academicYear: string
+  companyName: string
+  jobRole: string
+  photoVersion: string | null
 }
 
 export type AccessToken = { accessToken: string; expiresIn: number }
@@ -24,12 +31,13 @@ export class ApiError extends Error {
 
 export async function request<T>(path: string, method: string, body?: object, token?: string): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' })
-  if (body) headers.set('Content-Type', 'application/json')
+  const multipart = body instanceof FormData
+  if (body && !multipart) headers.set('Content-Type', 'application/json')
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const response = await fetch(`/api/v1${path}`, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: multipart ? body : body ? JSON.stringify(body) : undefined,
     cache: 'no-store',
   })
   const payload = await response.json().catch(() => null)

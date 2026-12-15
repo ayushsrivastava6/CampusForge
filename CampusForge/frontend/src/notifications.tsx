@@ -16,7 +16,7 @@ export type NotificationTarget = 'mine' | 'applications' | 'workspaces'
 
 const interval = 8000
 const time = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-const button = 'rounded-lg border border-slate-600 px-3 py-2 text-sm font-semibold text-slate-100 hover:border-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:opacity-50'
+const button = 'btn btn-secondary'
 
 function content(item: Notification): { text: string; action: string; target: NotificationTarget } {
   const student = item.actorName || 'A student'
@@ -131,7 +131,7 @@ export function Notifications({ token, onExpired, onChanged, onOpen }: {
 
   return <section className="max-w-3xl">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-semibold tracking-tight">Notifications</h1>
+      <h1 className="page-heading">Notifications</h1>
       <label className="flex items-center gap-2 text-sm font-medium">
         <input type="checkbox" checked={unreadOnly} className="accent-emerald-300" disabled={working !== null}
           onChange={event => go(0, event.target.checked)} /> Unread only
@@ -150,11 +150,11 @@ export function Notifications({ token, onExpired, onChanged, onOpen }: {
       <ul className="grid gap-3">
         {data.items.map(item => {
           const details = content(item)
-          return <li key={item.id} className={`grid gap-3 rounded-xl border bg-slate-950/60 p-4 ${item.readAt ? 'border-slate-700' : 'border-emerald-700'}`}>
+          return <li key={item.id} className={`glass-card grid gap-3 p-4 sm:p-5 ${item.readAt ? 'border-slate-700/40' : 'border-sky-200/35'}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <h2 className="min-w-0 break-words font-semibold">{item.projectTitle}</h2>
               <div className="flex flex-wrap gap-2 text-xs text-slate-400">
-                {!item.readAt && <span className="text-emerald-300">Unread</span>}
+                {!item.readAt && <span className="status-pill" data-tone="positive">Unread</span>}
                 <time dateTime={item.createdAt}>{time.format(new Date(item.createdAt))}</time>
               </div>
             </div>

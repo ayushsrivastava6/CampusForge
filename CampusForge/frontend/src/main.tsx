@@ -5,18 +5,27 @@ import { ApiError, describeError, request } from './identity'
 import type { AccessToken, Profile } from './identity'
 import { ProjectWorkspace } from './projects'
 import { Recommendations } from './recommendations'
+import { Recruiting } from './recruiting'
+import { ResumeSkills } from './resumes'
+import { ProfilePhoto, useProfilePhoto } from './profile-photo'
 import { ScheduleOptions } from './schedule'
 import type { Schedule } from './schedule'
 import { MyApplications } from './applications'
 import { Notifications, useUnreadNotifications } from './notifications'
 import type { NotificationTarget } from './notifications'
+import { AccessLayout, AppLayout } from './layout'
+import type { SectionId } from './layout'
+import '@fontsource-variable/pixelify-sans'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-600.css'
+import '@fontsource/ibm-plex-mono/latin-700.css'
 import './styles.css'
 
 type Session = { token: string; expiresAt: number }
 type Issue = { message: string; fields?: Record<string, string> }
-const field = 'w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-slate-50 focus:border-emerald-400 focus:outline-2 focus:outline-emerald-400'
-const primary = 'rounded-lg bg-emerald-300 px-4 py-2.5 font-semibold text-slate-950 hover:bg-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:opacity-60'
-const secondary = 'font-semibold text-emerald-300 underline-offset-4 hover:underline disabled:opacity-60'
+const field = 'field'
+const primary = 'btn btn-primary'
+const secondary = 'text-action'
 
 function Field({ name, label, error, children }: { name: string; label: string; error?: string; children: ReactNode }) {
   return <div className="grid gap-1.5">
@@ -72,7 +81,7 @@ function AuthForm({ onLogin, sessionNotice }: { onLogin: (token: AccessToken) =>
   const emailError = fieldError(issue, 'email')
   const passwordError = fieldError(issue, 'password')
   return <>
-    <h1 className="text-3xl font-semibold tracking-tight">{registering ? 'Create your account' : 'Sign in'}</h1>
+    <h1 className="page-heading">{registering ? 'Create your account' : 'Sign in'}</h1>
     {notice && <p role="status" className="mt-4 text-sm text-emerald-300">{notice}</p>}
     {issue && <p role="alert" className="mt-4 text-sm text-rose-300">{issue.message}</p>}
     <form onSubmit={submit} className="mt-6 grid gap-4">
@@ -98,12 +107,45 @@ function AuthForm({ onLogin, sessionNotice }: { onLogin: (token: AccessToken) =>
   </>
 }
 
-function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile; token: string; onExpired: () => void; onSaved: (profile: Profile) => void }) {
+const profileDetailSections = [
+  { legend: 'College details', fields: [
+    { key: 'collegeName', label: 'College name', maxLength: 160, autoComplete: 'off' },
+    { key: 'rollNumber', label: 'Roll number', maxLength: 50, autoComplete: 'off' },
+    { key: 'academicYear', label: 'Year of study', maxLength: 40, autoComplete: 'off' },
+  ] },
+  { legend: 'Work details', fields: [
+    { key: 'companyName', label: 'Company name', maxLength: 160, autoComplete: 'organization' },
+    { key: 'jobRole', label: 'Job role', maxLength: 100, autoComplete: 'organization-title' },
+  ] },
+] as const
+
+type ProfileDetailKey = (typeof profileDetailSections)[number]['fields'][number]['key']
+
+function profileDetails(profile: Profile): Pick<Profile, ProfileDetailKey> {
+  return {
+    collegeName: profile.collegeName,
+    rollNumber: profile.rollNumber,
+    academicYear: profile.academicYear,
+    companyName: profile.companyName,
+    jobRole: profile.jobRole,
+  }
+}
+
+function ProfileForm({ profile, token, photoUrl, onExpired, onSaved, onPhotoChanged }: {
+  profile: Profile
+  token: string
+  photoUrl?: string
+  onExpired: () => void
+  onSaved: (profile: Profile) => void
+  onPhotoChanged: (version: string | null) => void
+}) {
   const [displayName, setDisplayName] = useState(profile.displayName)
   const [bio, setBio] = useState(profile.bio)
+  const [details, setDetails] = useState(() => profileDetails(profile))
   const [availability, setAvailability] = useState(profile.availability)
   const [preferredSchedule, setPreferredSchedule] = useState(profile.preferredSchedule)
   const [interests, setInterests] = useState(profile.interests)
+  const [recruitingVisible, setRecruitingVisible] = useState(profile.recruitingVisible)
   const [skills, setSkills] = useState(profile.skills.join('\n'))
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -116,14 +158,16 @@ function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile;
     setIssue(null)
     try {
       const updated = await request<Profile>('/me/profile', 'PATCH', {
-        displayName, bio, availability, interests, preferredSchedule,
+        displayName, bio, availability, interests, preferredSchedule, recruitingVisible, ...details,
         skills: skills.split('\n').map(skill => skill.trim()).filter(Boolean),
       }, token)
       setDisplayName(updated.displayName)
       setBio(updated.bio)
+      setDetails(profileDetails(updated))
       setAvailability(updated.availability)
       setPreferredSchedule(updated.preferredSchedule)
       setInterests(updated.interests)
+      setRecruitingVisible(updated.recruitingVisible)
       setSkills(updated.skills.join('\n'))
       onSaved(updated)
       setSaved(true)
@@ -141,9 +185,20 @@ function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile;
   const interestsError = fieldError(issue, 'interests')
   const skillsError = fieldError(issue, 'skills')
   return <>
-    <h1 className="text-3xl font-semibold tracking-tight">Your profile</h1>
+    <h1 className="page-heading">Your profile</h1>
     {issue && <p role="alert" className="mt-4 text-sm text-rose-300">{issue.message}</p>}
-    <form className="mt-6" onSubmit={submit} onChange={() => setSaved(false)}>
+    <div className="mt-7 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,.74fr)]"><div className="grid min-w-0 gap-5 xl:col-start-2 xl:row-start-1">
+      <ProfilePhoto name={profile.displayName} photoUrl={photoUrl} version={profile.photoVersion}
+        token={token} onExpired={onExpired} onChanged={onPhotoChanged} />
+      <ResumeSkills token={token} onExpired={onExpired} onImport={incoming => {
+        const merged = [...new Set([...skills.split('\n'), ...incoming].map(skill => skill.trim().toLowerCase()).filter(Boolean))]
+        if (merged.length > 20) return false
+        setSkills(merged.join('\n'))
+        setSaved(false)
+        return true
+      }} />
+    </div>
+    <form className="glass p-5 sm:p-7 xl:col-start-1 xl:row-start-1" onSubmit={submit} onChange={() => setSaved(false)}>
       <fieldset disabled={busy} className="grid gap-4">
         <Field name="displayName" label="Display name" error={nameError.message}>
           <input id="displayName" className={field} maxLength={80} value={displayName}
@@ -153,6 +208,16 @@ function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile;
           <textarea id="bio" className={field} rows={3} maxLength={500} value={bio}
             onChange={event => setBio(event.target.value)} {...bioError.props} />
         </Field>
+        {profileDetailSections.map(({ legend, fields }) => <fieldset key={legend} className="glass grid gap-3 px-4 pb-4 pt-2">
+          <legend className="px-1 text-sm font-semibold">{legend}</legend>
+          {fields.map(({ key, label, maxLength, autoComplete }) => {
+            const error = fieldError(issue, key)
+            return <Field key={key} name={key} label={label} error={error.message}>
+              <input id={key} className={field} maxLength={maxLength} autoComplete={autoComplete} value={details[key]}
+                onChange={event => setDetails({ ...details, [key]: event.target.value })} {...error.props} />
+            </Field>
+          })}
+        </fieldset>)}
         <Field name="availability" label="Availability" error={availabilityError.message}>
           <input id="availability" className={field} maxLength={120} value={availability}
             onChange={event => setAvailability(event.target.value)} {...availabilityError.props} />
@@ -173,25 +238,23 @@ function ProfileForm({ profile, token, onExpired, onSaved }: { profile: Profile;
             aria-describedby={skillsError.message ? 'skills-hint skills-error' : 'skills-hint'} />
           <p id="skills-hint" className="text-sm text-slate-400">Enter one skill per line, up to 20.</p>
         </Field>
+        <label className="grid gap-1.5 text-sm">
+          <span className="flex items-center gap-2">
+            <input type="checkbox" checked={recruitingVisible} onChange={event => setRecruitingVisible(event.target.checked)} />
+            Appear in teammate suggestions
+          </span>
+          <span className="text-slate-400">Project owners can see your name and matching skills in Recruiting.</span>
+        </label>
         <button className={primary}>{busy ? 'Saving…' : 'Save profile'}</button>
       </fieldset>
       {saved && <p role="status" className="mt-4 text-sm text-emerald-300">Profile saved.</p>}
-    </form>
+    </form></div>
   </>
 }
 
-const sections = [
-  { id: 'discover', label: 'Discover' },
-  { id: 'recommendations', label: 'Recommended' },
-  { id: 'mine', label: 'My projects' },
-  { id: 'workspaces', label: 'My workspaces' },
-  { id: 'applications', label: 'My applications' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'profile', label: 'Profile' },
-] as const
-
 function App() {
-  const [view, setView] = useState<(typeof sections)[number]['id']>('discover')
+  const [view, setView] = useState<SectionId>('discover')
+  const [discoveryVisit, setDiscoveryVisit] = useState(0)
   const [targetProjectId, setTargetProjectId] = useState<string>()
   const [notificationRevision, setNotificationRevision] = useState(0)
   const [session, setSession] = useState<Session | null>(null)
@@ -210,6 +273,7 @@ function App() {
   }, [])
   const expire = useCallback(() => signOut('Your sign-in expired. Sign in again to continue.'), [signOut])
 
+  const photoUrl = useProfilePhoto(session?.token, profile?.photoVersion)
   const unreadCount = useUnreadNotifications(session?.token, notificationRevision, expire)
 
   function openNotification(target: NotificationTarget, projectId: string) {
@@ -234,39 +298,35 @@ function App() {
     }
   }, [session, loadAttempt, expire])
 
-  return <main className="min-h-screen bg-slate-950 px-4 py-10 text-slate-50 sm:px-6">
-    <section className={`mx-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 sm:p-8 ${!session ? 'max-w-xl' : view === 'profile' ? 'max-w-2xl' : 'max-w-6xl'}`}>
-      <header className="mb-6 flex items-center justify-between gap-4 border-b border-slate-700 pb-4">
-        <p className="font-semibold text-emerald-300">CampusForge</p>
-        {session && <button type="button" className={`text-sm ${secondary}`} onClick={() => signOut()}>Sign out</button>}
-      </header>
-      {session && <nav aria-label="CampusForge" className="mb-7 flex flex-wrap gap-2">
-        {sections.map(section => <button key={section.id} type="button" aria-current={view === section.id ? 'page' : undefined}
-          aria-label={section.id === 'notifications' && unreadCount > 0 ? `Notifications, ${unreadCount} unread` : undefined}
-          className={`rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 ${view === section.id ? 'bg-emerald-300 text-slate-950' : 'bg-slate-800 text-slate-100 hover:bg-slate-700'}`}
-          onClick={() => {
-            setTargetProjectId(undefined)
-            setView(section.id)
-          }}>{section.label}
-          {section.id === 'notifications' && unreadCount > 0 && <span
-            className="ml-2 rounded-full bg-slate-950 px-1.5 py-0.5 text-xs text-emerald-300"
-            aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span>}
-        </button>)}
-      </nav>}
-      {!session ? <AuthForm sessionNotice={sessionNotice} onLogin={token => {
-        setSession({ token: token.accessToken, expiresAt: Date.now() + token.expiresIn * 1000 })
-      }} /> : view === 'applications' ? <MyApplications token={session.token} onExpired={expire} />
+  if (!session) return <AccessLayout>
+    <AuthForm sessionNotice={sessionNotice} onLogin={token => {
+      setSession({ token: token.accessToken, expiresAt: Date.now() + token.expiresIn * 1000 })
+    }} />
+  </AccessLayout>
+
+  return <AppLayout view={view} unread={unreadCount} name={profile?.displayName ?? ''} photoUrl={photoUrl} onSignOut={() => signOut()}
+    onNavigate={next => {
+      setTargetProjectId(undefined)
+      if (next === 'discover') setDiscoveryVisit(visit => visit + 1)
+      setView(next)
+    }}>
+      {view === 'applications' ? <MyApplications token={session.token} onExpired={expire} />
         : view === 'recommendations' ? <Recommendations token={session.token} onExpired={expire}
           onOpen={projectId => { setTargetProjectId(projectId); setView('discover') }} />
+        : view === 'recruiting' ? <Recruiting token={session.token} onExpired={expire} />
         : view === 'notifications' ? <Notifications token={session.token} onExpired={expire}
           onChanged={() => setNotificationRevision(value => value + 1)} onOpen={openNotification} />
-        : view !== 'profile' ? <ProjectWorkspace key={targetProjectId ? `${view}/${targetProjectId}` : view} mode={view} token={session.token} onExpired={expire}
+        : view !== 'profile' ? <ProjectWorkspace key={targetProjectId ? `${view}/${targetProjectId}` : view === 'discover' ? `discover/${discoveryVisit}` : view} mode={view} token={session.token} onExpired={expire}
           initialProjectId={targetProjectId}
           onBackToRecommendations={view === 'discover' && targetProjectId ? () => {
             setTargetProjectId(undefined)
             setView('recommendations')
           } : undefined} />
-        : profile ? <ProfileForm profile={profile} token={session.token} onExpired={expire} onSaved={setProfile} />
+        : profile ? <ProfileForm profile={profile} token={session.token} photoUrl={photoUrl} onExpired={expire}
+          onSaved={updated => setProfile(current => current?.userId === updated.userId
+            ? { ...updated, photoVersion: current.photoVersion } : current)}
+          onPhotoChanged={photoVersion => setProfile(current => current?.userId === profile.userId
+            ? { ...current, photoVersion } : current)} />
         : loadError ? <>
           <p role="alert" className="mb-3 text-rose-300">{loadError}</p>
           <button type="button" className={primary} onClick={() => {
@@ -274,8 +334,7 @@ function App() {
             setLoadAttempt(attempt => attempt + 1)
           }}>Retry</button>
         </> : <p role="status">Loading profile…</p>}
-    </section>
-  </main>
+  </AppLayout>
 }
 
 createRoot(document.getElementById('root')!).render(<App />)

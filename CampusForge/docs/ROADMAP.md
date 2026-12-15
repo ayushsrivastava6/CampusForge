@@ -10,3 +10,5 @@
 8. GitHub links/integration and hardening: deploy, accessibility, logging, backups, documentation and demo.
 
 Phases 1 through 6 are verified. Phase 7 adds rule-based project recommendations and a labeled ranking evaluation.
+
+Phase 8 uses owner-managed GitHub repository links. See the [release guide](RELEASE.md) for deployment, accessibility checks, logging, backup verification, and the demo walkthrough.

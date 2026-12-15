@@ -152,6 +152,33 @@ class ProjectTest {
     }
 
     @Test
+    void repositoryLinksFollowProjectVisibilityAndOnlyOwnersCanChangeThem() throws Exception {
+        String url = "https://github.com/example/study-room-finder";
+        String draft = mvc.perform(post(PROJECTS).header("Authorization", owner)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "title", "GitHub project", "description", "A project with a repository.", "capacity", 4,
+                    "repositoryUrl", url + "/"))))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.repositoryUrl").value(url))
+            .andReturn().getResponse().getContentAsString();
+        String id = json.readTree(draft).get("id").asText();
+
+        mvc.perform(get(PROJECTS + "/" + id).header("Authorization", other)).andExpect(status().isNotFound());
+        change(owner, id, Map.of("status", "OPEN")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.repositoryUrl").value(url));
+        mvc.perform(get(PROJECTS + "/" + id).header("Authorization", other)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.repositoryUrl").value(url));
+        change(other, id, Map.of("repositoryUrl", "")).andExpect(status().isForbidden());
+        for (String invalid : List.of("http://github.com/example/project", "https://github.com.evil.test/user/project",
+                "https://github.com@example.test/user/project", "https://github.com/example/project?token=demo",
+                "https://github.com/example/project/issues", "https://github.com/example/..")) {
+            change(owner, id, Map.of("repositoryUrl", invalid)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.repositoryUrl").exists());
+        }
+        change(owner, id, Map.of("repositoryUrl", "")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.repositoryUrl").value(""));
+    }
+
+    @Test
     void projectEndpointsRequireAuthentication() throws Exception {
         mvc.perform(get(PROJECTS)).andExpect(status().isUnauthorized());
         mvc.perform(get(MINE)).andExpect(status().isUnauthorized());

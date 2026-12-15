@@ -16,9 +16,9 @@ const columns: { status: Status; label: string; color: string }[] = [
   { status: 'IN_PROGRESS', label: 'In Progress', color: 'bg-amber-300' },
   { status: 'DONE', label: 'Done', color: 'bg-emerald-300' },
 ]
-const primary = 'rounded-lg bg-emerald-300 px-4 py-2 font-semibold text-slate-950 hover:bg-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:opacity-50'
-const secondary = 'rounded-lg border border-slate-600 px-3 py-2 text-sm font-semibold text-slate-100 hover:border-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:opacity-50'
-const field = 'w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300'
+const primary = 'btn btn-primary'
+const secondary = 'btn btn-secondary'
+const field = 'field'
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const refreshInterval = 4000
 
@@ -63,7 +63,7 @@ function TaskEditor({ editing, members, projectId, token, onExpired, onCancel, o
     }
   }
 
-  return <form className="mb-5 max-w-2xl rounded-xl border border-slate-700 p-4 sm:p-5" onSubmit={save}>
+  return <form className="mb-5 max-w-2xl glass p-4 sm:p-5" onSubmit={save}>
     <h3 className="mb-3 font-semibold">{editing ? 'Edit task' : 'New task'}</h3>
     {error && <p role="alert" className="mb-3 text-sm text-rose-300">{error}</p>}
     <fieldset disabled={busy} className="grid gap-3">
@@ -129,14 +129,14 @@ function TaskColumn({ projectId, token, onExpired, column, revision, readOnly, o
     setPage(next)
   }
 
-  return <section className="min-w-0 rounded-xl border border-slate-700 bg-slate-950/60 p-3 sm:p-4" aria-label={column.label}>
-    <h3 className="flex items-center gap-2 font-semibold"><span className={`h-2 w-2 rounded-full ${column.color}`} />{column.label}</h3>
+  return <section className="min-w-0 glass-card p-3 sm:p-4" aria-label={column.label}>
+    <h3 className="flex items-center gap-2 border-b border-slate-700/40 pb-3 font-semibold"><span className={`h-2 w-2 rounded-full ${column.color}`} />{column.label}</h3>
     {error && <p role="alert" className="mt-3 text-sm text-rose-300">{error}</p>}
     {!data && !error && <p className="mt-3 text-sm text-slate-300">Loading tasks…</p>}
     {data && <>
       {data.items.length === 0 && <p className="mt-3 text-sm text-slate-400">No tasks on this page.</p>}
       <ul className="mt-3 grid gap-3">
-        {data.items.map(task => <li key={task.id} className="grid gap-2 rounded-lg border border-slate-700 bg-slate-900 p-3">
+        {data.items.map(task => <li key={task.id} className="grid gap-2 glass-card p-3">
           <p className="break-words font-semibold">{task.title}</p>
           {task.description && <p className="whitespace-pre-wrap break-words text-sm text-slate-300">{task.description}</p>}
           <p className="break-words text-sm text-slate-400">{task.assigneeId ? task.assigneeName || 'Team member' : 'Unassigned'}</p>
@@ -208,7 +208,7 @@ function TaskBoard({ projectId, token, onExpired, readOnly }: Connection & { rea
         setRevision(value => value + 1)
         setNotice(form === 'new' ? 'Task created.' : 'Task updated.')
       }} />}
-    <div className="grid gap-3 md:grid-cols-3">
+    <div className="board-columns grid gap-4">
       {columns.map(column => <TaskColumn key={column.status} column={column} projectId={projectId} token={token}
         onExpired={onExpired} onEdit={task => void openEditor(task)} onMove={(task, status) => void move(task, status)}
         revision={revision} readOnly={readOnly} moving={moving} />)}
@@ -289,7 +289,7 @@ function Conversation({ projectId, token, onExpired, readOnly }: Connection & { 
     }
   }
 
-  return <section aria-labelledby="team-conversation" className="max-w-3xl">
+  return <section aria-labelledby="team-conversation" className="glass max-w-4xl p-5 sm:p-7">
     <h2 id="team-conversation" className="mb-4 text-xl font-semibold">Team conversation</h2>
     {pollError && <p role="alert" className="mb-3 text-sm text-rose-300">{pollError}</p>}
     {error && <p role="alert" className="mb-3 text-sm text-rose-300">{error}</p>}
@@ -298,7 +298,7 @@ function Conversation({ projectId, token, onExpired, readOnly }: Connection & { 
     {hasOlder && <button type="button" className={`mb-3 ${secondary}`} disabled={loadingOlder}
       onClick={() => void loadOlder()}>{loadingOlder ? 'Loading…' : 'Load older messages'}</button>}
     <ol aria-label="Messages" className="grid gap-3">
-      {messages.map(message => <li key={message.id} className="rounded-lg border border-slate-700 bg-slate-950/60 p-3">
+      {messages.map(message => <li key={message.id} className="glass-inset p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="break-words text-sm font-semibold">{message.senderName || 'Team member'}</p>
           <time className="text-xs text-slate-400" dateTime={message.createdAt}>{dateTime.format(new Date(message.createdAt))}</time>
@@ -333,13 +333,13 @@ export function Workspace({ projectId, token, onExpired, onBack, backLabel }: Co
   }, [projectId, token, onExpired])
 
   return <section>
-    <button type="button" className="mb-4 text-sm font-semibold text-emerald-300 hover:underline" onClick={onBack}>{backLabel}</button>
+    <button type="button" className="mb-4 text-sm text-action" onClick={onBack}>{backLabel}</button>
     {error && <p role="alert" className="text-rose-300">{error}</p>}
     {!project && !error && <p role="status">Loading workspace…</p>}
     {project && <>
-      <h1 className="mb-4 break-words text-3xl font-semibold tracking-tight">{project.title} workspace</h1>
+      <h1 className="mb-4 break-words page-heading">{project.title} workspace</h1>
       {project.status === 'ARCHIVED' && <p role="status" className="mb-4 text-sm text-slate-300">This archived workspace is read-only.</p>}
-      <nav aria-label="Workspace" className="mb-6 flex gap-2 border-b border-slate-700 pb-3">
+      <nav aria-label="Workspace" className="glass-inset mb-6 inline-flex gap-2 p-1.5">
         <button type="button" className={view === 'tasks' ? primary : secondary}
           aria-current={view === 'tasks' ? 'page' : undefined} onClick={() => setView('tasks')}>Tasks</button>
         <button type="button" className={view === 'messages' ? primary : secondary}

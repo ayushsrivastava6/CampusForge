@@ -122,7 +122,7 @@ class FoundationTest {
 
         var withRecommendations = Flyway.configure()
             .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-            .schemas(schema).load();
+            .schemas(schema).target("7").load();
         assertThat(withRecommendations.migrate().migrationsExecuted).isEqualTo(1);
         assertThat(withRecommendations.info().current().getVersion().getVersion()).isEqualTo("7");
         assertThat(jdbc.queryForObject("""
@@ -131,5 +131,33 @@ class FoundationTest {
         assertThat(jdbc.queryForObject("""
                 SELECT meeting_schedule FROM phase_one_upgrade.project WHERE id = ?
                 """, String.class, projectId)).isEqualTo("UNSPECIFIED");
+
+        var withRecruiting = Flyway.configure()
+            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .schemas(schema).target("8").load();
+        assertThat(withRecruiting.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT recruiting_visible FROM phase_one_upgrade.profile WHERE user_id = ?
+                """, Boolean.class, userId)).isFalse();
+
+        var withProfileDetails = Flyway.configure()
+            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .schemas(schema).target("9").load();
+        assertThat(withProfileDetails.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT college_name FROM phase_one_upgrade.profile WHERE user_id = ?
+                """, String.class, userId)).isEmpty();
+
+        var withRepositoryLinks = Flyway.configure()
+            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+            .schemas(schema).target("10").load();
+        assertThat(withRepositoryLinks.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(withRepositoryLinks.info().current().getVersion().getVersion()).isEqualTo("10");
+        assertThat(jdbc.queryForObject("""
+                SELECT repository_url FROM phase_one_upgrade.project WHERE id = ?
+                """, String.class, projectId)).isEmpty();
+        assertThat(jdbc.queryForObject("""
+                SELECT title FROM phase_one_upgrade.project WHERE id = ?
+                """, String.class, projectId)).isEqualTo("Existing draft");
     }
 }

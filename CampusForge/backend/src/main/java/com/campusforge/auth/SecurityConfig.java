@@ -43,7 +43,8 @@ class SecurityConfig {
     static final String AUDIENCE = "campusforge-api";
 
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http, ObjectMapper json) throws Exception {
+    SecurityFilterChain apiSecurity(HttpSecurity http, ObjectMapper json,
+                                      @Value("${campusforge.release-headers:false}") boolean releaseHeaders) throws Exception {
         var bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
         AuthenticationEntryPoint unauthorized = (request, response, exception) -> {
             bearerEntryPoint.commence(request, response, exception);
@@ -51,13 +52,19 @@ class SecurityConfig {
                 "Sign in with a valid access token."));
         };
 
+        if (releaseHeaders) {
+            http.headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(
+                "default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")));
+        }
+
         return http
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/actuator/health").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/", "/index.html", "/assets/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
-                .requestMatchers("/api/v1/me/profile").authenticated()
+                .requestMatchers("/api/v1/me/profile", "/api/v1/me/profile/photo").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/projects", "/api/v1/projects/{id}", "/api/v1/me/projects").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/v1/projects").authenticated()
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/projects/{id}").authenticated()
@@ -71,6 +78,8 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/me/notifications", "/api/v1/me/notifications/unread-count").authenticated()
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/me/notifications/{id}").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/me/recommendations").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/projects/{id}/recruiting").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/v1/me/resume/skills").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized)
                 .accessDeniedHandler((request, response, exception) ->

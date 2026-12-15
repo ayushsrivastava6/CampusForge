@@ -1,0 +1,10 @@
+server:
+  forward-headers-strategy: native
+  shutdown: graceful
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+campusforge:
+  release-headers: true

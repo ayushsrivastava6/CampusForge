@@ -1,0 +1,1 @@
+ALTER TABLE project ADD COLUMN repository_url VARCHAR(300) NOT NULL DEFAULT '';
