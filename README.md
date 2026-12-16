@@ -2,13 +2,13 @@
 
 CampusForge brings student project discovery, team recruitment, and collaboration into one web app. A student can find a project that needs their skills, apply for an open role, and join the team's private workspace after the owner accepts.
 
-[Live demo](https://campusforge-demo.onrender.com/) · [Deployed source code](https://github.com/ayushsrivastava6/CampusForge/tree/release/campusforge-demo/CampusForge) · [Setup and release guide](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/RELEASE.md)
+[Live demo](https://campusforge-demo.onrender.com/) Â· [Deployed source code](https://github.com/ayushsrivastava6/CampusForge/tree/release/campusforge-demo/CampusForge) Â· [Setup and release guide](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/RELEASE.md)
 
 The free Render instance may show a loading screen after inactivity. Allow a minute or two for it to wake up.
 
 ## Try the core workflow
 
-1. **Publish as an owner.** Create an account, then open **My projects → New project**. Add a title, a description, at least one open role, and a required skill such as React. Save the draft and publish it.
+1. **Publish as an owner.** Create an account, then open **My projects â†’ New project**. Add a title, a description, at least one open role, and a required skill such as React. Save the draft and publish it.
 2. **Discover and apply as a student.** In a separate browser window, create a second account and add React to its profile. Open **Recommended** to see the project and why it matched, then submit an application.
 3. **Accept and collaborate.** Switch to the owner's account and accept the application in **Recruiting**. The student can then open **Workspaces**, update tasks on the board, and send a message.
 
@@ -18,7 +18,7 @@ The app also supports GitHub repository links, light and dark themes, profile ph
 
 ```mermaid
 flowchart LR
-    UI["React + TypeScript"] -->|"Same-origin REST API"| API["Spring Boot · Java 21"]
+    UI["React + TypeScript"] -->|"Same-origin REST API"| API["Spring Boot Â· Java 21"]
     API --> DB[("Neon PostgreSQL")]
     Flyway["Flyway migrations"] --> DB
 ```
@@ -29,7 +29,7 @@ The frontend uses Tailwind CSS and Vite. A multistage Docker build packages the 
 - **Private workspaces.** The backend checks project membership before serving workspace tasks or messages. Notifications are scoped to their recipient.
 - **Explainable matching.** Project recommendations score skill overlap, interests, and meeting time. Owner-facing recruiting also uses a small supervised classifier to recognize related skill areas. The resume parser suggests catalog skills from text-based files, and the student chooses which skills to save. Owners make all application decisions.
 
-[API reference](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/API.md) · [Project ranking rules and evaluation](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/RECOMMENDATIONS.md) · [Recruiting and resume parsing](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/RECRUITING.md)
+[API reference](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/API.md) Â· [Project ranking rules and evaluation](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/RECOMMENDATIONS.md) Â· [Recruiting and resume parsing](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/RECRUITING.md)
 
 ## Verification and current limits
 
@@ -39,4 +39,4 @@ The frontend uses Tailwind CSS and Vite. A multistage Docker build packages the 
 
 ## Run it locally
 
-Use the `release/campusforge-demo` branch. Run the backend tests with the Maven wrapper and Docker, and build the frontend with `npm run build`. The setup guide includes the full Windows commands and environment variables. [Local development setup](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/README.md)
+Use the `release/campusforge-demo` branch. Run the backend tests with the Maven wrapper and Docker, and build the frontend with `npm run build`. The setup guide includes the full Windows commands and environment variables. [Local development setup](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/DEVELOPMENT.md)
