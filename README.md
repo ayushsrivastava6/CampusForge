@@ -6,6 +6,32 @@ CampusForge brings student project discovery, team recruitment, and collaboratio
 
 The free Render instance may show a loading screen after inactivity. Allow a minute or two for it to wake up.
 
+## Screenshots
+
+### Discover projects
+
+Browse open projects and see their required skills and available seats.
+
+![Three Discover cards with pixel art for a coding lab, a campus map, and an events calendar](docs/screenshots/campusforge-discover.jpg)
+
+### Project recommendations
+
+See why an open project matches your profile.
+
+![Two recommended projects with reasons based on skills, interests, and meeting time](docs/screenshots/campusforge-recommendations.jpg)
+
+### Owner recruiting
+
+Review applications and see suggested teammates alongside remaining role slots.
+
+![An owner reviewing applications alongside open roles and a suggested teammate](docs/screenshots/campusforge-recruiting.jpg)
+
+### Team workspace
+
+Collaborate in a private workspace with a task board and team messages.
+
+![A team task board with items in To Do, In Progress, and Done](docs/screenshots/campusforge-team-workspace.jpg)
+
 ## Try the core workflow
 
 1. **Publish as an owner.** Create an account, then open **My projects → New project**. Add a title, a description, at least one open role, and a required skill such as React. Save the draft and publish it.
