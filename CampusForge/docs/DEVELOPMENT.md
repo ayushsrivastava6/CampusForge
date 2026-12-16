@@ -1,7 +1,4 @@
-# CampusForge
-Student collaboration platform. Students can publish and discover projects, apply to join, and collaborate in private team workspaces.
-
-## Windows development
+# Local development on Windows
 Install JDK 21, Node.js 24, and Docker Desktop. Start Docker Desktop before running the setup or backend tests.
 
 From the `CampusForge` directory containing `compose.yaml`, copy the template and set a local password.
@@ -42,10 +39,3 @@ If port 5432 is occupied, set `DATABASE_PORT` in `.env` before starting Compose.
 With Docker running, run `.\mvnw.cmd verify` from `backend`.
 Run `npm.cmd run build` from `frontend`.
 Run `docker compose down` from the directory containing `compose.yaml` to stop PostgreSQL and retain its data.
-
-## Release and demo
-
-Use the [release guide](docs/RELEASE.md) to build and deploy the application, back up and verify the database, or run the demo walkthrough. Project owners can add a GitHub repository URL when creating or editing a project.
-
-## Architecture
-See docs/MVP.md, docs/ARCHITECTURE.md, docs/API.md and docs/ROADMAP.md.

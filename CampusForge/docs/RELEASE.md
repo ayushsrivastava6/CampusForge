@@ -4,7 +4,7 @@ The release JAR serves the React build and API from one origin. The application 
 
 ## Deploy
 
-1. Copy `.env.example` to `.env` on the host. Set a new, unique `DATABASE_PASSWORD` and set `CAMPUSFORGE_JWT_SECRET` to a persistent Base64-encoded key of at least 32 random bytes. Generate one with `openssl rand -base64 32` or with the PowerShell command in the README. Use `APP_PORT` to choose an unused loopback port.
+1. Copy `.env.example` to `.env` on the host. Set a new, unique `DATABASE_PASSWORD` and set `CAMPUSFORGE_JWT_SECRET` to a persistent Base64-encoded key of at least 32 random bytes. Generate one with `openssl rand -base64 32` or with the PowerShell command in the [local development guide](DEVELOPMENT.md). Use `APP_PORT` to choose an unused loopback port.
 2. Start the release stack.
 
    ```sh
@@ -16,7 +16,7 @@ The release JAR serves the React build and API from one origin. The application 
 3. Configure your host’s HTTPS reverse proxy to serve the public hostname and forward to the application’s loopback port. Have the proxy overwrite the incoming `X-Forwarded-For` and `X-Forwarded-Proto` headers with the client address and HTTPS scheme. Keep the app port on loopback and PostgreSQL on the internal Compose network. Check the sign-in page and health endpoint from the public hostname.
 4. Back up PostgreSQL before future upgrades. Rebuild and restart with the same command and keep the same signing key. Flyway runs at startup. Replacing the signing key expires outstanding sessions.
 
-For a Windows release check using a running PostgreSQL instance and the backend environment variables from the README, build the same JAR without Docker.
+For a Windows release check using a running PostgreSQL instance and the backend environment variables from the [local development guide](DEVELOPMENT.md), build the same JAR without Docker.
 
 ```powershell
 npm.cmd --prefix frontend ci
