@@ -40,8 +40,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Configure disposable release credentials
         run: |
-          echo "DATABASE_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-          echo "CAMPUSFORGE_JWT_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          db_password=$(openssl rand -hex 32)
+          jwt_secret=$(openssl rand -base64 32)
+          printf '::add-mask::%s\n' "$db_password" "$jwt_secret"
+          printf 'DATABASE_PASSWORD=%s\nCAMPUSFORGE_JWT_SECRET=%s\n' "$db_password" "$jwt_secret" >> "$GITHUB_ENV"
       - name: Build and start release
         run: docker compose -f compose.release.yaml up --build --wait
       - name: Exercise the release

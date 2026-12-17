@@ -1,6 +1,6 @@
 # CampusForge
 
-CampusForge brings student project discovery, team recruitment, and collaboration into one web app. A student can find a project that needs their skills, apply for an open role, and join the team's private workspace after the owner accepts.
+CampusForge helps computer science students find teammates for college projects. Project owners list the roles they need. Students browse by skill, apply for a role, and get access to the team's task board and messages when the owner accepts.
 
 [Live demo](https://campusforge-demo.onrender.com/) · [Deployed source code](https://github.com/ayushsrivastava6/CampusForge/tree/release/campusforge-demo/CampusForge) · [Setup and release guide](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/RELEASE.md)
 
@@ -49,11 +49,12 @@ flowchart LR
     Flyway["Flyway migrations"] --> DB
 ```
 
-The frontend uses Tailwind CSS and Vite. A multistage Docker build packages the frontend assets with the Spring Boot app, which Render serves over HTTPS. The backend is a modular monolith with separate modules for identity, projects, applications, membership, workspaces, notifications, and matching.
+The Docker build packages the React frontend with Spring Boot. Render serves both over HTTPS from the same origin. The backend keeps recruitment, membership, and workspace access in one application so accepting an applicant and granting access can use the same database transaction.
 
 - **Seat limits under concurrency.** Accepting an application takes a database row lock on the project, checks both team capacity and the selected role's remaining slots, and writes membership and the application decision in one transaction. The integration suite exercises two concurrent acceptances competing for the final seat.
 - **Private workspaces.** The backend checks project membership before serving workspace tasks or messages. Notifications are scoped to their recipient.
 - **Explainable matching.** Project recommendations score skill overlap, interests, and meeting time. Owner-facing recruiting also uses a small supervised classifier to recognize related skill areas. The resume parser suggests catalog skills from text-based files, and the student chooses which skills to save. Owners make all application decisions.
+- **Resume privacy.** The server extracts skill suggestions during the upload request and discards the file. Only the skills a student chooses to save become part of their profile.
 
 [API reference](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/API.md) · [Project ranking rules and evaluation](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/RECOMMENDATIONS.md) · [Recruiting and resume parsing](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/docs/RECRUITING.md)
 
