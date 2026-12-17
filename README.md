@@ -60,7 +60,7 @@ The Docker build packages the React frontend with Spring Boot. Render serves bot
 
 ## Verification and current limits
 
-- The deployed commit passed the backend, frontend, and release jobs in GitHub Actions. The release job builds and starts the Docker app, exercises the application-to-workspace flow, and rehearses a PostgreSQL backup restore. [CI run for the deployed release](https://github.com/ayushsrivastava6/CampusForge/actions/runs/49509773601)
+- GitHub Actions runs backend integration tests, builds the frontend, and starts the Docker release. The release check exercises the application-to-workspace flow and rehearses a PostgreSQL backup restore. [Release branch CI](https://github.com/ayushsrivastava6/CampusForge/actions/workflows/ci.yml?query=branch%3Arelease%2Fcampusforge-demo)
 - The project ranker returned a relevant result in all 9 top-three positions across 3 fictional profiles. This measures regression behavior on a small fixture. The rankings still need evaluation with representative student data. [Evaluation fixture](https://github.com/ayushsrivastava6/CampusForge/blob/release/campusforge-demo/CampusForge/backend/src/test/resources/recommendations/labeled-matches.json)
 - The deployed MVP uses polling for workspace updates and notifications. GitHub integration consists of repository links attached to projects.
 
