@@ -1,4 +1,4 @@
-name: Foundation CI
+name: CampusForge CI
 on: [push, pull_request]
 permissions:
   contents: read
@@ -29,3 +29,28 @@ jobs:
           node-version: '24'
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+
+  release:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: CampusForge
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure disposable release credentials
+        run: |
+          db_password=$(openssl rand -hex 32)
+          jwt_secret=$(openssl rand -base64 32)
+          printf '::add-mask::%s\n' "$db_password" "$jwt_secret"
+          printf 'DATABASE_PASSWORD=%s\nCAMPUSFORGE_JWT_SECRET=%s\n' "$db_password" "$jwt_secret" >> "$GITHUB_ENV"
+      - name: Build and start release
+        run: docker compose -f compose.release.yaml up --build --wait
+      - name: Exercise the release
+        run: python3 scripts/smoke-release.py http://127.0.0.1:8080
+      - name: Back up and restore the test database
+        run: bash scripts/database-backup.sh verify "$(bash scripts/database-backup.sh backup)"
+      - if: failure()
+        run: docker compose -f compose.release.yaml logs --no-color
+      - if: always()
+        run: docker compose -f compose.release.yaml down --volumes

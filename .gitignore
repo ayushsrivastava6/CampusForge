@@ -1,0 +1,14 @@
+# Keep local configuration and credentials out of Git at every directory level.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+# Database backups can include credentials and personal data.
+backups/
+*.dump
+*.sql.gz

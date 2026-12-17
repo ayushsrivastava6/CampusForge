@@ -21,21 +21,23 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/auth")
 class AuthController {
     private final AuthService auth;
+    private final AuthThrottle throttle;
 
-    AuthController(AuthService auth) {
+    AuthController(AuthService auth, AuthThrottle throttle) {
         this.auth = auth;
+        this.throttle = throttle;
     }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     Account register(@Valid @RequestBody Credentials credentials) {
-        return auth.register(credentials.email(), credentials.password());
+        return throttle.withPasswordWork(() -> auth.register(credentials.email(), credentials.password()));
     }
 
     @PostMapping("/login")
     ResponseEntity<AccessToken> login(@Valid @RequestBody Credentials credentials) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .body(auth.login(credentials.email(), credentials.password()));
+            .body(throttle.withPasswordWork(() -> auth.login(credentials.email(), credentials.password())));
     }
 
     record Credentials(

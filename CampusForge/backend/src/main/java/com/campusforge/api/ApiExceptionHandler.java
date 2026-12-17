@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @RestControllerAdvice
 class ApiExceptionHandler {
@@ -29,6 +30,12 @@ class ApiExceptionHandler {
     ResponseEntity<ApiError> invalidParameter(MethodArgumentTypeMismatchException exception) {
         return ResponseEntity.badRequest().body(new ApiError(400, "VALIDATION_FAILED", "Check the request parameters.",
             Map.of(exception.getName(), "Invalid value.")));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiError> uploadLimit() {
+        return ResponseEntity.status(413)
+            .body(new ApiError(413, "UPLOAD_TOO_LARGE", "Choose a file up to 2 MB."));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

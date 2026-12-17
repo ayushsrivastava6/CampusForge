@@ -1,6 +1,9 @@
 package com.campusforge;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
@@ -11,12 +14,14 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -33,9 +38,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -164,6 +172,71 @@ class IdentityTest {
         mvc.perform(get(PROFILE).header("Authorization", other))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.skills", contains("java")));
+    }
+
+    @Test
+    void updatesClearsAndProtectsPrivateCollegeAndWorkDetails() throws Exception {
+        register("education@example.test", "192.0.2.6");
+        register("education-other@example.test", "192.0.2.6");
+        String owner = login("education@example.test", "192.0.2.6");
+        String other = login("education-other@example.test", "192.0.2.6");
+
+        update(owner, Map.of("collegeName", " Example Institute ", "rollNumber", "0007-A", "academicYear", "Year 3",
+            "companyName", " Example Studio ", "jobRole", "Software Intern"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.collegeName").value("Example Institute"))
+            .andExpect(jsonPath("$.rollNumber").value("0007-A"))
+            .andExpect(jsonPath("$.academicYear").value("Year 3"))
+            .andExpect(jsonPath("$.companyName").value("Example Studio"))
+            .andExpect(jsonPath("$.jobRole").value("Software Intern"));
+        update(owner, Map.of("rollNumber", "x".repeat(51), "collegeName", "invalid\0name"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.rollNumber").exists())
+            .andExpect(jsonPath("$.fieldErrors.collegeName").exists());
+        update(owner, Map.of("companyName", "", "jobRole", ""))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.companyName").value(""))
+            .andExpect(jsonPath("$.jobRole").value(""))
+            .andExpect(jsonPath("$.rollNumber").value("0007-A"));
+        mvc.perform(get(PROFILE).header("Authorization", other))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.rollNumber").value(""))
+            .andExpect(jsonPath("$.collegeName").value(""));
+    }
+
+    @Test
+    void validatesResizesAndRemovesOnlyTheSignedInProfilePhoto() throws Exception {
+        register("photo-owner@example.test", "192.0.2.7");
+        register("photo-other@example.test", "192.0.2.7");
+        String owner = login("photo-owner@example.test", "192.0.2.7");
+        String other = login("photo-other@example.test", "192.0.2.7");
+        String path = PROFILE + "/photo";
+        var sample = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(400, 350, BufferedImage.TYPE_INT_RGB), "JPEG", sample);
+        var jpeg = new MockMultipartFile("file", "avatar.jpg", "image/jpeg", sample.toByteArray());
+        var invalid = new MockMultipartFile("file", "fake.png", "image/png", new byte[]{1, 2, 3});
+
+        mvc.perform(multipart(path).file(jpeg)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(delete(path)).andExpect(status().isUnauthorized());
+        mvc.perform(multipart(path).file(jpeg).header("Authorization", owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.photoVersion").isString());
+        mvc.perform(multipart(path).file(invalid).header("Authorization", owner))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_PROFILE_PHOTO"));
+        mvc.perform(delete(path).header("Authorization", other)).andExpect(status().isOk());
+        mvc.perform(get(path).header("Authorization", other)).andExpect(status().isNotFound());
+
+        byte[] bytes = mvc.perform(get(path).header("Authorization", owner))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.IMAGE_PNG))
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andReturn().getResponse().getContentAsByteArray();
+        BufferedImage saved = ImageIO.read(new ByteArrayInputStream(bytes));
+        assertThat(saved.getWidth()).isEqualTo(256);
+        assertThat(saved.getHeight()).isEqualTo(256);
+
+        mvc.perform(delete(path).header("Authorization", owner)).andExpect(status().isOk());
+        mvc.perform(get(path).header("Authorization", owner)).andExpect(status().isNotFound());
     }
 
     @Test

@@ -25,9 +25,9 @@ type ProjectForApplication = {
   roles: { id: string; title: string; slots: number }[]
 }
 
-const primary = 'rounded-lg bg-emerald-300 px-4 py-2 font-semibold text-slate-950 hover:bg-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:opacity-50'
-const secondary = 'rounded-lg border border-slate-600 px-4 py-2 font-semibold text-slate-100 hover:border-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:opacity-50'
-const field = 'w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300'
+const primary = 'btn btn-primary'
+const secondary = 'btn btn-secondary'
+const field = 'field'
 const statusLabels: Record<Status, string> = {
   PENDING: 'Pending', ACCEPTED: 'Accepted', REJECTED: 'Rejected', WITHDRAWN: 'Withdrawn',
 }
@@ -57,14 +57,14 @@ function TeamRoster({ projectId, token, onExpired }: SessionProps & { projectId:
   if (error) return <p role="alert" className="text-sm text-rose-300">{error}</p>
   if (!members) return <p role="status" className="text-sm text-slate-300">Loading team…</p>
   return <ul className="grid gap-2">
-    {members.map(member => <li key={member.userId} className="flex flex-wrap justify-between gap-2 rounded-lg border border-slate-700 px-3 py-2">
+    {members.map(member => <li key={member.userId} className="flex flex-wrap justify-between gap-2 glass-inset px-3 py-2">
       <span className="break-words">{member.displayName || (member.role === 'OWNER' ? 'Project owner' : 'Student')}</span>
       <span className="text-sm text-slate-300">{member.role === 'OWNER' ? 'Owner' : member.roleTitle || 'Member'}</span>
     </li>)}
   </ul>
 }
 
-function ApplicationList({ token, onExpired, projectId, canAccept, onAccepted }: SessionProps & {
+export function ApplicationList({ token, onExpired, projectId, canAccept, onAccepted }: SessionProps & {
   projectId?: string
   canAccept?: boolean
   onAccepted?: () => void
@@ -130,10 +130,10 @@ function ApplicationList({ token, onExpired, projectId, canAccept, onAccepted }:
           {owner ? 'No applications for this project yet.' : 'You have no applications on this page.'}
         </p>}
         <ul className="grid gap-3">
-          {applicationPage.items.map(application => <li key={application.id} className="grid gap-3 rounded-xl border border-slate-700 bg-slate-950/50 p-4">
+          {applicationPage.items.map(application => <li key={application.id} className="grid gap-3 glass-card p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <h3 className="break-words font-semibold">{owner ? application.applicantName || 'Student' : application.projectTitle}</h3>
-              <span className="text-sm text-slate-300">{statusLabels[application.status]}</span>
+              <span className="status-pill" data-tone={application.status === 'ACCEPTED' ? 'positive' : application.status === 'PENDING' ? 'warning' : undefined}>{statusLabels[application.status]}</span>
             </div>
             {application.roleTitle && <p className="text-sm text-slate-300">{application.roleTitle}</p>}
             <p className="whitespace-pre-wrap break-words text-sm text-slate-100">{application.pitch}</p>
@@ -252,7 +252,7 @@ export function ProjectParticipation({ project, token, onExpired, onAccepted }: 
 
 export function MyApplications(props: SessionProps) {
   return <section className="max-w-3xl">
-    <h1 className="mb-6 text-3xl font-semibold tracking-tight">My applications</h1>
+    <h1 className="mb-6 page-heading">My applications</h1>
     <ApplicationList {...props} />
   </section>
 }

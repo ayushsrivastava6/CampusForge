@@ -67,7 +67,8 @@ class ProjectController {
     enum Status { DRAFT, OPEN, CLOSED, ARCHIVED }
 
     record Project(UUID id, UUID ownerId, String title, String description, int capacity, Status status,
-                   Instant createdAt, List<String> requiredSkills, List<Role> roles, String viewerRole, int memberCount, Schedule meetingSchedule) {}
+                   Instant createdAt, List<String> requiredSkills, List<Role> roles, String viewerRole, int memberCount, Schedule meetingSchedule,
+                   String repositoryUrl) {}
 
     record ProjectPage(List<Project> items, int page, int size, boolean hasNext) {}
 
@@ -83,6 +84,7 @@ class ProjectController {
         @NotBlank @Size(max = 3000) @Pattern(regexp = "[^\\x00]*") String description,
         @NotNull @Min(1) @Max(50) Integer capacity,
         Schedule meetingSchedule,
+        @Size(max = 300) String repositoryUrl,
         @Size(max = 20) List<@NotBlank @Size(max = 50) @Pattern(regexp = "[^\\x00]*") String> requiredSkills,
         @Size(max = 20) List<@NotNull @Valid RoleInput> roles
     ) {}
@@ -92,6 +94,7 @@ class ProjectController {
         @Size(max = 3000) @Pattern(regexp = "[^\\x00]*") String description,
         @Min(1) @Max(50) Integer capacity,
         Schedule meetingSchedule,
+        @Size(max = 300) String repositoryUrl,
         @Size(max = 20) List<@NotBlank @Size(max = 50) @Pattern(regexp = "[^\\x00]*") String> requiredSkills,
         @Size(max = 20) List<@NotNull @Valid RoleInput> roles,
         Status status

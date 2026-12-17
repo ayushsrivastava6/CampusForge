@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +40,8 @@ class ProjectService {
         FROM project p
         LEFT JOIN project_membership viewer ON viewer.project_id = p.id AND viewer.user_id = :viewer
         """;
+    private static final Pattern GITHUB_REPOSITORY = Pattern.compile(
+        "https://github\\.com/([a-z0-9][a-z0-9-]{0,38})/([a-z0-9_.-]{1,100})/?", Pattern.CASE_INSENSITIVE);
     private static final String PAGE_ORDER = " ORDER BY p.created_at DESC, p.id DESC LIMIT :limit OFFSET :offset";
     private static final TypeReference<List<Role>> ROLES = new TypeReference<>() {};
 
@@ -95,12 +98,13 @@ class ProjectService {
         List<String> requiredSkills = normalizeSkills(request.requiredSkills());
         Map<String, RoleInput> roles = validateRoles(request.roles(), request.capacity());
         jdbc.sql("""
-                INSERT INTO project (id, owner_id, title, description, capacity, status, meeting_schedule)
-                VALUES (:id, :owner, :title, :description, :capacity, 'DRAFT', :schedule)
+                INSERT INTO project (id, owner_id, title, description, capacity, status, meeting_schedule, repository_url)
+                VALUES (:id, :owner, :title, :description, :capacity, 'DRAFT', :schedule, :repositoryUrl)
                 """)
             .param("id", id).param("owner", owner).param("title", requiredText(request.title(), "title"))
             .param("description", requiredText(request.description(), "description")).param("capacity", request.capacity())
             .param("schedule", (request.meetingSchedule() == null ? Schedule.UNSPECIFIED : request.meetingSchedule()).name())
+            .param("repositoryUrl", orEmpty(repositoryUrl(request.repositoryUrl())))
             .update();
         memberships.registerOwner(id, owner);
         replaceSkills(id, requiredSkills);
@@ -133,7 +137,8 @@ class ProjectService {
 
         jdbc.sql("""
                 UPDATE project SET title = :title, description = :description, capacity = :capacity, status = :status,
-                    meeting_schedule = COALESCE(:schedule, meeting_schedule)
+                    meeting_schedule = COALESCE(:schedule, meeting_schedule),
+                    repository_url = COALESCE(:repositoryUrl, repository_url)
                 WHERE id = :id
                 """)
             .param("id", id)
@@ -141,6 +146,7 @@ class ProjectService {
             .param("description", request.description() == null
                 ? current.description() : requiredText(request.description(), "description"))
             .param("schedule", request.meetingSchedule() == null ? null : request.meetingSchedule().name())
+            .param("repositoryUrl", repositoryUrl(request.repositoryUrl()))
             .param("capacity", capacity).param("status", status.name()).update();
         if (request.requiredSkills() != null) {
             replaceSkills(id, normalizeSkills(request.requiredSkills()));
@@ -171,7 +177,8 @@ class ProjectService {
             row.getString("title"), row.getString("description"), row.getInt("capacity"),
             Status.valueOf(row.getString("status")), row.getObject("created_at", OffsetDateTime.class).toInstant(),
             Arrays.asList((String[]) row.getArray("required_skills").getArray()), roles,
-            row.getString("viewer_role"), row.getInt("member_count"), Schedule.valueOf(row.getString("meeting_schedule")));
+            row.getString("viewer_role"), row.getInt("member_count"), Schedule.valueOf(row.getString("meeting_schedule")),
+            row.getString("repository_url"));
     }
 
     private void replaceSkills(UUID id, List<String> names) {
@@ -250,6 +257,16 @@ class ProjectService {
             throw invalid("requiredSkills", "Each skill must contain between 1 and 50 characters.");
         }
         return names;
+    }
+
+    private static String repositoryUrl(String value) {
+        if (value == null) return null;
+        if (value.isBlank()) return "";
+        var repository = GITHUB_REPOSITORY.matcher(value.strip());
+        if (!repository.matches() || ".".equals(repository.group(2)) || "..".equals(repository.group(2))) {
+            throw invalid("repositoryUrl", "Enter a GitHub repository URL like https://github.com/owner/project.");
+        }
+        return "https://github.com/" + repository.group(1) + "/" + repository.group(2);
     }
 
     private static String orEmpty(String value) {
